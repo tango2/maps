@@ -1,0 +1,18 @@
+<html><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8"></head>
+<body>
+   <canvas width="1222" height="617" id="mycanvas"></canvas>
+
+<script type="text/javascript" src="kriging.js"></script>
+<script type="text/javascript" src="ETK_mound.js"></script>
+<script type="text/javascript" src="denmark.js"></script>
+
+<script type="text/javascript">
+
+  var x = new kriging("mycanvas", 4);
+  x.krig(longitude, latitude, response, polygons); 
+  x.map([longrange.mean(), latrange.mean()], 1.5);
+
+</script>
+
+</body></html>

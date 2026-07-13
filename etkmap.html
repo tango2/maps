@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  @import url("examples/example.css");
+  #map_canvas { width: 700px; height: 1024px; }
+  div.left {
+    width: 700px;
+    height: 1024px;
+  }
+  div.right {
+    width: 450px;
+    height: 1024px;
+    margin: 0 0 0 20px;
+  }
+.container div {
+    display: inline-block;
+    vertical-align: top;
+    background-color: #A0A0A0;
+  }
+  #parishPaths path {
+    fill: none;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+    stroke: brown;
+  }
+
+  #searchBox path {
+      stroke: (255,0,0);
+      fill: none;
+      stroke-width: 1px;
+      vector-effect: non-scaling-stroke;
+    }
+</style>
+<!--    fill-opacity: .5; -->
+    <!--
+  .layer circle {
+    fill: #B0B0B0; 
+    stroke: brown;
+    vector-effect: non-scaling-stroke;
+  } -->
+
+<script language="JavaScript" type="text/javascript" src="jquery-1.7.2.js"></script>
+<script language="JavaScript" type="text/javascript" src="polymaps.js"></script>
+<script language="JavaScript" type="text/javascript" src="nns-master/nns.js"></script>
+<script type="text/javascript">
+  
+  function padWithZeroes(inputVal, desiredLength) {
+
+  var inputString = inputVal + "";
+
+  while (inputString.length < desiredLength) {
+    inputString = "0" + inputString;
+  }
+  return inputString;
+}
+
+function tileURL(template) {
+
+  return function(c) {
+
+    return template.replace(/{(.)}/g, function(s, v) {
+      switch(v) {
+        case "Z": return "L" + padWithZeroes(c.zoom.toString(10),2);
+        case "X": return "R" + padWithZeroes(c.row.toString(16),8);
+        case "Y": return "C" + padWithZeroes(c.column.toString(16),8);
+      }
+      return v;
+    });
+  };
+}
+
+var map, po, svg;
+var markers = [];
+var parishBorders;
+var historicalTiles;
+
+function initialize() {
+  
+  po = org.polymaps;  
+  
+  svg = n$("#map_canvas").add("svg:svg");
+/*
+  div = document.getElementById("map_canvas");
+  g = div.appendChild(po.svg("svg"));
+*/ 
+  map = po.map()
+//    .container(g)
+    .container($n(svg))
+    .center({lat: 55.08676, lon: 10.687695})
+    .zoomRange([3, 12])
+    .zoom(7)
+    .add(po.interact());
+
+  map.add(po.image().url(tileURL("../tiles/OSM/{Z}/{X}/{Y}.png")));
+
+  historicalTiles = po.image()
+    .id("historicalMap")
+    .url(tileURL("../tiles/Denmark/{Z}/{X}/{Y}.png"));
+  map.add(historicalTiles);
+  
+  parishBorders = po.geoJson()
+    .id("parishPaths")
+    .clip(false)
+    .url("sogne.json")
+    .on("load", function(e) {
+
+      var lastRegion = "BLAH";
+      var regionAdded = false;
+
+      for (var i = 0; i < e.features.length; i++) {
+        var c = n$(e.features[i].element);
+        var elt = e.features[i].element;
+        var p = elt.parentNode;
+
+//        var regionID = parseFloat(e.features[i].data.properties["ENHEDID"]);
+        var regionID = e.features[i].data.properties["NAVN"];
+
+        if (regionID != lastRegion) {
+          regionAdded = false;
+
+          regionStartDate = e.features[i].data.properties["FRA_WMS_DA"];
+          regionStartYear = parseInt(regionStartDate.substr(0,4));
+
+          if ((regionStartYear > 1600) && (regionStartYear < 9999) && (regionAdded == false)) {
+            regionAdded = true;
+            lastRegion = regionID;
+
+//            console.log("Drawing sogne region " + regionID);
+/*
+            var g = c.parent().add("svg:g", c);
+
+            g.add(c
+              .attr("fill", null)
+              .attr("opacity", 100)
+              );
+              */
+          } else {
+            p.removeChild(elt);
+          }
+        } else {
+          if (regionAdded == true) {
+            p.removeChild(elt);
+          }
+        }
+      }
+    }
+
+  );
+
+  map.add(parishBorders);
+  var pb = document.getElementById("parishPaths");
+  pb.setAttribute("opacity", 0);
+
+  compass = po.compass();
+  compass.pan("none");
+
+  map.add(compass);
+
+//  map.container().setAttribute("class", "Blues");
+
+//  map.container().addEventListener("mousedown", mapClick, false);
+     
+}
+
+var runBefore = 0;
+
+function mapClick(e) {
+
+  pointClicked = map.pointLocation(e);
+  
+//  infowindow.close();
+
+  clickedLat = pointClicked.lat;
+  clickedLon = pointClicked.lon;
+
+//  $("#status").html('<b>PROCESSING...</b>');
+
+  if (runBefore == 1) {
+/*
+    while (g.lastChild) {
+      if (g.lastChild.iscircle) { 
+          g.removeChild(g.lastChild);
+      }
+    }
+*/
+    $("#raw").html('<p><b>Raw:</b><br><i>Processing...</i></p>');
+    $("#rfipf").html('<p><b>RF-IPF:</b><br><i>Processing...</i></p>');
+    $("#normalized").html('<p><b>RF-IPF:</b><br><i>Processing...</i></p>');
+  } else {
+    runBefore = 1;
+  }
+  
+  for (var i = 0; i < markers.length; i++) {
+    map.remove(markers[i]);
+  }
+  markers = [];
+  
+  rad = .1;
+  max_keywords = 10;
+
+  topLeft = [clickedLon - rad*2, clickedLat + rad + .01];
+  topRight = [clickedLon + rad*2, clickedLat + rad + .01];
+  botLeft = [clickedLon - rad*2, clickedLat - rad];
+  botRight = [clickedLon + rad*2, clickedLat - rad];
+
+/*
+  var newMarker = po.geoJson()
+    .features([{geometry: {coordinates: [clickedLon, clickedLat], type: "Point"}}]);
+  map.add(newMarker);
+  markers.push(newMarker);
+*/
+
+  var svgMarker = po.geoJson()
+    .features([{geometry: {coordinates: [clickedLon, clickedLat], type: "Point"}}])
+    .on("load", svgload);
+
+  map.add(svgMarker);
+  markers.push(svgMarker);
+ 
+  var bboxCoords = [];
+
+  bboxCoords.push(topLeft);
+  bboxCoords.push(topRight);
+  bboxCoords.push(botRight);
+  bboxCoords.push(botLeft);
+  bboxCoords.push(topLeft);
+
+  var boundingBox = po.geoJson()
+    .features([{geometry: {coordinates: [bboxCoords], type: "Polygon",
+        attributes: {stroke: "red", "stroke-width": .2, "fill": "none"}}}
+        ])
+    .id("searchBox");
+        
+  map.add(boundingBox);
+  markers.push(boundingBox);
+/*
+  queryStr = 'http://localhost/~pmb/maps/FindNearbyKeywords.php?lat=' + clickedLat + '&lon=' + clickedLon + '&dist=' + rad + '&max=' + max_keywords;
+  $.getJSON(queryStr,
+    function(json) {
+
+      $("#raw").html(json.raw);
+      $("#rfipf").html(json.rfipf);
+      $("#normalized").html(json.normalized);
+
+      $("#status").html('');
+
+      for (i=0; i<json.points.length; i++) {
+        var mpos = new google.maps.LatLng(json.points[i].lat, json.points[i].lon);
+
+	var markerCoords = json.points[i].lat + 'N, ' + json.points[i].lon + 'E';
+
+	var contentString = '<b>Coords:</b> ' + json.points[i].lat + 'N, ' + json.points[i].lon + 'E<br><b>Places:</b> ' + json.points[i].places + '<br><b>Keywords:</b> ' + json.points[i].keywords;
+
+        var marker = new google.maps.Marker({
+          position: mpos,
+          map: map,
+	  title: markerCoords,
+	  html: contentString
+        });
+
+	google.maps.event.addListener(marker, 'click', function() {
+	  infowindow.setContent(this.html);
+	  infowindow.open(map, this);
+        });
+
+	marker.setIcon('storyIconDS.png');
+
+        markers.push(marker);
+
+        //marker.setTitle("Selected: " + clickedLat + 'N ' + clickedLon + 'E');
+      }
+
+    }); 
+  */
+
+//  $("#status").html('<b>PROCESSING... ' + timesClicked + ', ' + pointClicked.lon + '</b>');
+//  return 0;
+}
+
+function svgload(e) {
+
+}
+
+function selectIndex(indexName) {
+
+  if (document.getElementById(indexName).checked == false) {
+    document.getElementById(indexName).click();
+  } else {
+    getPoints(false, indexName);
+    document.getElementById(indexName).checked = false;
+  }
+}
+
+indexMarkers = [];
+
+function getPoints(checked, indexName) {
+
+  if (checked == false) {
+    if (indexName == "parishes") {
+//      map.remove(parishBorders);
+      var pb = document.getElementById("parishPaths");
+      pb.setAttribute("opacity", 0);
+    } else if (indexName == "historical") {
+      var hm = document.getElementById("historicalMap");
+      hm.setAttribute("opacity", 0);
+//      map.remove(historicalTiles);
+    } else {
+      map.remove(indexMarkers[indexName]);
+    }
+    return;
+  }
+
+  if (indexName == "parishes") {
+    map.add(parishBorders);
+    var pb = document.getElementById("parishPaths");
+    pb.setAttribute("opacity", 100);
+    return;
+  } else if (indexName == "historical") {
+//    map.add(historicalTiles);
+      var hm = document.getElementById("historicalMap");
+      hm.setAttribute("opacity", 100);
+    return;
+  }
+
+  queryStr = '/maps/GetIndexPoints.php?indexName=' + indexName;
+  
+    var newMarkers = po.geoJson()
+      .url(queryStr)
+      .id(indexName)
+      .clip(false)
+      .on("load", function(e) {
+/*       
+  console.log("in svgload");
+  console.log("indexName is " + indexName);
+*/
+          
+  for (var i = 0; i < e.features.length; i++) {
+    var c = n$(e.features[i].element),
+    g = c.parent().add("svg:g", c),
+    p = c.parentNode; 
+
+    if (e.features[i].data.properties) {
+      ncount = parseFloat(e.features[i].data.properties.ncount);
+    } else if (c.attr("ncount")) {
+      ncount = c.attr("ncount");
+    } else {
+      ncount = 1
+    }
+
+//  g.attr("transform", "translate(" + c.attr("cx") + "," + c.attr("cy") + ")");
+//  console.log("ncount is " + parseFloat(ncount));
+
+  var r = ncount * 40 * Math.pow(2, e.tile.zoom - 8);
+//  r = ncount;
+//  console.log("r is " + r);
+/*
+  g.add("svg:circle")
+     .attr("r", r);
+ */ 
+  //.attr("transform", "translate(" + r + ",0)skewX(-45)")
+
+  markOpacity = Math.min(.9, ncount * 10);
+  markOpacity = Math.max(.3, markOpacity);
+//  console.log("opacity is " + markOpacity);
+
+  g.add(c
+      .attr("r", r)
+      .attr("ncount", ncount)
+      .attr("opacity", markOpacity)
+      .attr("cx", e.x)
+      .attr("cy", e.y)
+      .attr("fill", indexColors[indexName])
+      .attr("stroke", "black")
+      .attr("vector-effect", "non-scaling-stroke"));
+
+//     .attr("cx", null)
+//     .attr("cy", null));
+/*
+  g.add("svg:circle")
+     .attr("transform", "scale(.95,1)")
+     .attr("r", r);
+ */
+  }
+
+      });       
+    
+    map.add(newMarkers);
+    indexMarkers[indexName] = newMarkers;  
+
+       
+/*
+  console.log("running query " + queryStr); 
+  $.getJSON(queryStr,
+    function(json) {
+
+      //  $("#status").html('');
+
+    }
+  );
+
+  //  $("#status").html('<b>PROCESSING...</b>');
+*/
+}
+
+indexColors = [];
+
+indexColors['ETK_churches'] = "#F5DEB3";
+indexColors['ETK_cunningmen'] = "#FFFF00"; 
+indexColors['ETK_deathport'] = "#F4A460"; 
+indexColors['ETK_devil'] = "#FFD700"; 
+indexColors['ETK_elves'] = "#FF8C00"; 
+indexColors['ETK_farmtowns'] = "#FF7F50"; 
+indexColors['ETK_femalerev'] = "#FF4500"; 
+indexColors['ETK_forbears'] = "#FF0000"; 
+indexColors['ETK_hauntrev'] = "#FF00FF"; 
+indexColors['ETK_heroes'] = "#FF69B4"; 
+indexColors['ETK_houses'] = "#B22222"; 
+indexColors['ETK_illnesses'] = "#DDA0DD"; 
+indexColors['ETK_lightport'] = "#B0C4DE"; 
+indexColors['ETK_manorlords'] = "#87CEEB"; 
+indexColors['ETK_ministers'] = "#ADFF2F"; 
+indexColors['ETK_mound'] = "#90EE90"; 
+indexColors['ETK_nisser'] = "#808000"; 
+indexColors['ETK_oldagriculture'] = "#6A6ACD"; 
+indexColors['ETK_outdoors'] = "#556B2F"; 
+indexColors['ETK_parties'] = "#7FFF00"; 
+indexColors['ETK_people'] = "#708090"; 
+indexColors['ETK_placelegends'] = "#696969"; 
+indexColors['ETK_plague'] = "#2F4F4F"; 
+indexColors['ETK_religious'] = "#006400"; 
+indexColors['ETK_revenantsland'] = "#000080"; 
+indexColors['ETK_revenantsplaces'] = "#020202"; 
+indexColors['ETK_robbers'] = "#800080"; 
+indexColors['ETK_smallkings'] = "#DC143C"; 
+indexColors['ETK_strandings'] = "#FF69B4"; 
+indexColors['ETK_travmonst'] = "#778899"; 
+indexColors['ETK_treasure'] = "#00FA9A"; 
+indexColors['ETK_villeinage'] = "#8B0000"; 
+indexColors['ETK_waterspirits'] = "#FAFAD2"; 
+indexColors['ETK_werenight'] = "#CD5C5C"; 
+indexColors['ETK_witches'] = "#E6E6FA"; 
+indexColors['ETK_wivernsetc'] = "#8B4513"; 
+
+</script>
+
+
+</head>
+<body onload="initialize();">
+<div id="controlsDiv"></div>
+</div>
+<div id="status"></div>
+<div class="container">
+  <div id="map_canvas" class="left"></div>
+
+  <div id="etk_indices">
+
+    <input name="box" type="checkbox" checked="true" id="historical" onClick="getPoints(this.checked, 'historical')" />
+    <a href="#" onClick="selectIndex('historical');return false"><font size="-1" color="#000000"><b>Toggle historical maps</b></font></a><br>
+    <input name="box" type="checkbox" id="parishes" onClick="getPoints(this.checked, 'parishes')" />
+    <a href="#" onClick="selectIndex('parishes');return false"><font size="-1" color="#000000"><b>Show sogne borders</b></font></a><br>
+    <input name="box" type="checkbox" id="ETK_mound" onClick="getPoints(this.checked, 'ETK_mound')" />
+    <a href="#" onClick="selectIndex('ETK_mound');return false"><font size="-1" color="#90EE90">Mound dwellers (Hidden folk)</font></a><br>
+    <input name="box" type="checkbox" id="ETK_elves" onClick="getPoints(this.checked, 'ETK_elves')" />
+    <a href="#" onClick="selectIndex('ETK_elves');return false"><font size="-1" color="#FF8C00">Elves</font></a><br>
+    <input name="box" type="checkbox" id="ETK_nisser" onClick="getPoints(this.checked, 'ETK_nisser')" />
+    <a href="#" onClick="selectIndex('ETK_nisser');return false"><font size="-1" color="#808000">Household spirits</font></a><br>
+    <input name="box" type="checkbox" id="ETK_travmonst" onClick="getPoints(this.checked, 'ETK_travmonst')" />
+    <a href="#" onClick="selectIndex('ETK_travmonst');return false"><font size="-1" color="#778899">Traveling monsters</font></a><br>
+    <input name="box" type="checkbox" id="ETK_waterspirits" onClick="getPoints(this.checked, 'ETK_waterspirits')" />
+    <a href="#" onClick="selectIndex('ETK_waterspirits');return false"><font size="-1" color="#FAFAD2">Water spirits</font></a><br>
+    <input name="box" type="checkbox" id="ETK_wivernsetc" onClick="getPoints(this.checked, 'ETK_wivernsetc')" />
+    <a href="#" onClick="selectIndex('ETK_wivernsetc');return false"><font size="-1" color="#8B4513">Wiverns and small creepy-crawlies</font></a><br>
+    <input name="box" type="checkbox" id="ETK_werenight" onClick="getPoints(this.checked, 'ETK_werenight')" />
+    <a href="#" onClick="selectIndex('ETK_werenight');return false"><font size="-1" color="#CD5C5C">Werewolves and nightmares</font></a><br>
+    <input name="box" type="checkbox" id="ETK_religious" onClick="getPoints(this.checked, 'ETK_religious')" />
+    <a href="#" onClick="selectIndex('ETK_religious');return false"><font size="-1" color="#006400">Religious legends</font></a><br>
+    <input name="box" type="checkbox" id="ETK_deathport" onClick="getPoints(this.checked, 'ETK_deathport')" />
+    <a href="#" onClick="selectIndex('ETK_deathport');return false"><font size="-1" color="#F4A460">Death portents</font></a><br>
+    <input name="box" type="checkbox" id="ETK_lightport" onClick="getPoints(this.checked, 'ETK_lightport')" />
+    <a href="#" onClick="selectIndex('ETK_lightport');return false"><font size="-1" color="#B0C4DE">Lights and portents</font></a><br>
+    <input name="box" type="checkbox" id="ETK_heroes" onClick="getPoints(this.checked, 'ETK_heroes')" />
+    <a href="#" onClick="selectIndex('ETK_heroes');return false"><font size="-1" color="#FF69B4">Heroes and their sport</font></a><br>
+    <input name="box" type="checkbox" id="ETK_churches" onClick="getPoints(this.checked, 'ETK_churches')" />
+    <a href="#" onClick="selectIndex('ETK_churches');return false"><font size="-1" color="#F5DEB3">Churches and their construction. Monasteries, holy springs, etc.</font></a><br>
+    <input name="box" type="checkbox" id="ETK_farmtowns" onClick="getPoints(this.checked, 'ETK_farmtowns')" />
+    <a href="#" onClick="selectIndex('ETK_farmtowns');return false"><font size="-1" color="#FF7F50">Legends about farms and towns</font></a><br>
+    <input name="box" type="checkbox" id="ETK_placelegends" onClick="getPoints(this.checked, 'ETK_placelegends')" />
+    <a href="#" onClick="selectIndex('ETK_placelegends');return false"><font size="-1" color="#696969">Diverse place legends</font></a><br>
+    <input name="box" type="checkbox" id="ETK_treasure" onClick="getPoints(this.checked, 'ETK_treasure')" />
+    <a href="#" onClick="selectIndex('ETK_treasure');return false"><font size="-1" color="#00FA9A">Legends about treasure</font></a><br>
+    <input name="box" type="checkbox" id="ETK_smallkings" onClick="getPoints(this.checked, 'ETK_smallkings')" />
+    <a href="#" onClick="selectIndex('ETK_smallkings');return false"><font size="-1" color="#DC143C">Small kings and their feuds. Kings. Enemy invasions</font></a><br>
+    <input name="box" type="checkbox" id="ETK_manorlords" onClick="getPoints(this.checked, 'ETK_manorlords')" />
+    <a href="#" onClick="selectIndex('ETK_manorlords');return false"><font size="-1" color="#87CEEB">Manor lords, ladies and misstresses</font></a><br>
+    <input name="box" type="checkbox" id="ETK_ministers" onClick="getPoints(this.checked, 'ETK_ministers')" />
+    <a href="#" onClick="selectIndex('ETK_ministers');return false"><font size="-1" color="#ADFF2F">Ministers</font></a><br>
+    <input name="box" type="checkbox" id="ETK_people" onClick="getPoints(this.checked, 'ETK_people')" />
+    <a href="#" onClick="selectIndex('ETK_people');return false"><font size="-1" color="#708090">Diverse people</font></a><br>
+    <input name="box" type="checkbox" id="ETK_robbers" onClick="getPoints(this.checked, 'ETK_robbers')" />
+    <a href="#" onClick="selectIndex('ETK_robbers');return false"><font size="-1" color="#800080">Robbers, murderers and thieves</font></a><br>
+    <input name="box" type="checkbox" id="ETK_strandings" onClick="getPoints(this.checked, 'ETK_strandings')" />
+    <a href="#" onClick="selectIndex('ETK_strandings');return false"><font size="-1" color="#FF69B4">Strandings</font></a><br>
+    <input name="box" type="checkbox" id="ETK_plague" onClick="getPoints(this.checked, 'ETK_plague')" />
+    <a href="#" onClick="selectIndex('ETK_plague');return false"><font size="-1" color="#2F4F4F">Plague and illnesses</font></a><br>
+    <input name="box" type="checkbox" id="ETK_hauntrev" onClick="getPoints(this.checked, 'ETK_hauntrev')" />
+    <a href="#" onClick="selectIndex('ETK_hauntrev');return false"><font size="-1" color="#FF00FF">Diverse hauntings and conjuring of revenants</font></a><br>
+    <input name="box" type="checkbox" id="ETK_femalerev" onClick="getPoints(this.checked, 'ETK_femalerev')" />
+    <a href="#" onClick="selectIndex('ETK_femalerev');return false"><font size="-1" color="#FF4500">Female revenants</font></a><br>
+    <input name="box" type="checkbox" id="ETK_revenantsland" onClick="getPoints(this.checked, 'ETK_revenantsland')" />
+    <a href="#" onClick="selectIndex('ETK_revenantsland');return false"><font size="-1" color="#000080">Revenants on ill-gotten land</font></a><br>
+    <input name="box" type="checkbox" id="ETK_revenantsplaces" onClick="getPoints(this.checked, 'ETK_revenantsplaces')" />
+    <a href="#" onClick="selectIndex('ETK_revenantsplaces');return false"><font size="-1" color="#020202">Revenants in diverse places</font></a><br>
+    <input name="box" type="checkbox" id="ETK_devil" onClick="getPoints(this.checked, 'ETK_devil')" />
+    <a href="#" onClick="selectIndex('ETK_devil');return false"><font size="-1" color="#FFD700">About the Devil and being in league with him</font></a><br>
+    <input name="box" type="checkbox" id="ETK_cunningmen" onClick="getPoints(this.checked, 'ETK_cunningmen')" />
+    <a href="#" onClick="selectIndex('ETK_cunningmen');return false"><font size="-1" color="#FFFF00">Cunning men and women and their activities</font></a><br>
+    <input name="box" type="checkbox" id="ETK_witches" onClick="getPoints(this.checked, 'ETK_witches')" />
+    <a href="#" onClick="selectIndex('ETK_witches');return false"><font size="-1" color="#E6E6FA">Witches and their sport</font></a><br>
+    <input name="box" type="checkbox" id="ETK_illnesses" onClick="getPoints(this.checked, 'ETK_illnesses')" />
+    <a href="#" onClick="selectIndex('ETK_illnesses');return false"><font size="-1" color="#DDA0DD">Human and cattle illnesses</font></a><br>
+    <input name="box" type="checkbox" id="ETK_oldagriculture" onClick="getPoints(this.checked, 'ETK_oldagriculture')" />
+    <a href="#" onClick="selectIndex('ETK_oldagriculture');return false"><font size="-1" color="#6A6ACD">Concerning earlier agricultural practices</font></a><br>
+    <input name="box" type="checkbox" id="ETK_villeinage" onClick="getPoints(this.checked, 'ETK_villeinage')" />
+    <a href="#" onClick="selectIndex('ETK_villeinage');return false"><font size="-1" color="#8B0000">From the time of villeinage</font></a><br>
+    <input name="box" type="checkbox" id="ETK_houses" onClick="getPoints(this.checked, 'ETK_houses')" />
+    <a href="#" onClick="selectIndex('ETK_houses');return false"><font size="-1" color="#B22222">Houses and life in them</font></a><br>
+    <input name="box" type="checkbox" id="ETK_parties" onClick="getPoints(this.checked, 'ETK_parties')" />
+    <a href="#" onClick="selectIndex('ETK_parties');return false"><font size="-1" color="#7FFF00">Social gatherings and parties</font></a><br>
+    <input name="box" type="checkbox" id="ETK_outdoors" onClick="getPoints(this.checked, 'ETK_outdoors')" />
+    <a href="#" onClick="selectIndex('ETK_outdoors');return false"><font size="-1" color="#556B2F">Outdoor life</font></a><br>
+    <input name="box" type="checkbox" id="ETK_forbears" onClick="getPoints(this.checked, 'ETK_forbears')" />
+    <a href="#" onClick="selectIndex('ETK_forbears');return false"><font size="-1" color="#FF0000">Our forebears' way of thinking and spiritual life</font></a><br>
+
+  </div>
+
+  <div id="resultsDiv" class="right">
+    <div id="raw"></div>
+    <div id="normalized"></div>
+    <div id="rfipf"></div>
+  </div>
+</div>
+
+</body>
+</html>

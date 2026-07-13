@@ -1,0 +1,14 @@
+ElfYelp/data*
+witchhunter/direction_files
+witchhunter/direction_graphs
+
+# Vendored third-party library (119MB), only used by the legacy witchhunter_old.html
+# backup — not tracked to keep clones fast. Deployed copy on the server is untouched.
+OpenLayers3.5.0/
+
+# macOS junk
+.DS_Store
+._*
+
+# Real WMS API tokens — see wms-tokens.example.js
+wms-tokens.js

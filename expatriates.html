@@ -1,0 +1,98 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta http-equiv="content-type" content="text/html; charset=utf-8"/>
+    <title>European Expatriate Musicians & Friends in Los Angeles</title>
+    <script src="http://maps.google.com/maps?file=api&amp;v=2&amp;key=ABQIAAAAC-J4489p2zk81Nm6zudokRRlT5ZYwn2-xxeg-NvxcWFPc-CkbhSgoGDlngtnvkmmQ3IsS16BO7bv7g"
+    type="text/javascript"></script>
+  </head>
+
+  <body onunload="GUnload()">
+    <table width="1000">
+      <tr><td align="center" colspan="2"><h2><font face="Geneva, Arial, Helvetica, sans-serif">European Expatriate Musicians & Friends in Los Angeles</font></h2>
+      <p><font face="Geneva, Arial, Helvetica, sans-serif">Printable versions: <a href="http://pmb.bol.ucla.edu/echo/Expats-Map.pdf">PDF</a> <a href="http://pmb.bol.ucla.edu/echo/Expats-Map.gif">Image</a></font>
+      <p>
+      </td></tr>
+      <tr><td valign="top">
+        <div id="panel" style="width: 225px; height: 725px; overflow: auto; font-size: 12pt; font-family: Geneva, Arial, Helvetica, sans-serif"></div>
+      </td>
+      <td align="left">
+	      <div id="map" style="width: 1024px; height: 725px; align: left; font-size: 12pt; font-family: Geneva, Arial, Helvetica, sans-serif"></div>
+      </td>
+      </tr>
+      <tr><td></td><td><font face="Geneva, Arial, Helvetica, sans-serif">Compiled by Pete Broadwell<font></td></tr>
+    </table>
+
+    <script type="text/javascript">
+    //<![CDATA[
+
+    var baseIcon = new GIcon();
+    baseIcon.shadow = "http://www.google.com/mapfiles/shadow50.png";
+    baseIcon.iconSize = new GSize(20, 34);
+    baseIcon.shadowSize = new GSize(37, 34);
+    baseIcon.iconAnchor = new GPoint(9, 34);
+    baseIcon.infoWindowAnchor = new GPoint(9, 2);
+    baseIcon.infoShadowAnchor = new GPoint(18, 25);
+
+    var map = new GMap2(document.getElementById("map"));
+    map.addControl(new GLargeMapControl());
+    map.addControl(new GMapTypeControl());
+
+    map.setCenter(new GLatLng(34.071831, -118.409865), 12);
+
+    var markers;
+    var infoHtmls;
+
+    var panel = document.getElementById("panel");
+
+    function callout(i) {
+      //map.centerAndZoom(points[i], 4);
+      //map.setCenter(new GLatLng(34.08, -118.445213), 13);
+      markers[i].openInfoWindowHtml(infoHtmls[i]);
+    }
+
+    function makeCallout(i) {
+      return function() { callout(i); }; 
+    }
+
+    var request = GXmlHttp.create();
+    request.open("GET", "expatriates.xml", true);
+    request.onreadystatechange = function() {
+        if (request.readyState == 4) {
+            var xmlDoc = request.responseXML;
+	    var markerElements = xmlDoc.getElementsByTagName("address");
+	    var markerElementsLen = markerElements.length;
+	    //markers = new Array(markerElementsLen);
+	    //infoHtmls = new Array(MarkerElementsLen);
+            markers = new Array(  );
+            infoHtmls = new Array(  );
+	    var panelHtml = "";
+	    for (var i = 0; i < markerElementsLen; ++i) {
+              var address = markerElements[i].firstChild.nodeValue;
+	      var name = markerElements[i].getAttribute("name");
+	      var years = markerElements[i].getAttribute("years");
+	      var neighborhood = markerElements[i].getAttribute("neighborhood");
+	      var lat = markerElements[i].getAttribute("lat");
+	      var lng = markerElements[i].getAttribute("lng");
+	      var letter = String.fromCharCode("A".charCodeAt(0) + i);
+	      var icon = new GIcon(baseIcon);
+	      icon.image = "http://www.google.com/mapfiles/marker" + letter + ".png";
+
+	      var point = new GPoint(parseFloat(lng),parseFloat(lat));
+              markers[i] = new GMarker(point, icon);
+	      infoHtmls[i] = "<b>" + name + "</b><br>" + address + "<br>" + neighborhood + "<br>" + years;
+	      GEvent.addListener(markers[i], 'click', makeCallout(i)); 
+	      map.addOverlay(markers[i]);
+	      var link = '<a href="javascript:callout(' + i + ')">';
+	      panelHtml += "<tr><td valign=\"top\"><img src=\"http://www.google.com/mapfiles/icon" + letter + ".png\"></td><td valign=\"top\">" + link + name + "</a><br><font size=\"-1\">" + address + "<br>" + neighborhood + "<br>" + years + "</font></td></tr>";
+	    }
+	  panel.innerHTML = "<table>" + panelHtml + "</table>";
+	  }
+	}
+	request.send(null);
+    //]]>
+    </script>
+
+  </body>
+</html>

@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<locations>
+  <address name="Theodor Adorno" years="1938-1949" neighborhood="Brentwood Heights" lat="34.056797" lng="-118.476791">316 S. Kenter Ave.</address>
+  <address name="Bertolt Brecht" years="1942-1947" neighborhood="Santa Monica" lat="34.037923" lng="-118.479564">1063 26th Street</address>
+  <address name="John Cage" years="1934-1938" neighborhood="Pacific Palisades" lat="34.03894782" lng="-118.52805659">545 Swarthmore Ave.</address>
+  <address name="Hanns Eisler" years="1942-1948" neighborhood="Malibu" lat="34.035056" lng="-118.694871">23868 Pacific Coast Highway</address>
+  <address name="George Gershwin" years="1936-1937" neighborhood="Beverly Hills" lat="34.079477" lng="-118.419823">1019 N. Roxbury Drive</address>
+  <address name="Jascha Heifetz" years="1948-1987" neighborhood="Beverly Hills" lat="34.098708" lng="-118.402262">1520 Gilchrest Drive</address>
+  <address name="Max Horkheimer" years="1940-1949" neighborhood="Pacific Palisades" lat="34.057349" lng="-118.498706">13524 D'Este Drive</address>
+  <address name="Erich Wolfgang Korngold" years="1938-1957" neighborhood="North Hollywood" lat="34.14682600" lng="-118.34769300">9936 Toluca Lake Ave.</address>
+  <address name="Fritz Lang" years="1934-1956" neighborhood="Santa Monica" lat="34.046183" lng="-118.497017">2141 La Mesa Drive</address>
+  <address name="Thomas Mann" years="1942-1952" neighborhood="Pacific Palisades" lat="34.058908" lng="-118.500014">1550 San Remo Drive</address>
+  <address name="Sergei Rachmaninoff" years="1942-1943" neighborhood="Beverly Hills" lat="34.078966" lng="-118.399805">610 Elm Drive</address>
+  <address name="Arthur Rubinstein" years="1948-1954" neighborhood="Beverly Hills" lat="34.090708" lng="-118.423112">1139 Tower Road</address>
+  <address name="Miklos Rozsa" years="1939-1995" neighborhood="Hollywood Hills" lat="34.124064" lng="-118.355034">2936 Montcalm Avenue</address>
+  <address name="Arnold Schoenberg" years="1934-1951" neighborhood="Brentwood Park" lat="34.057725" lng="-118.491763">116 N. Rockingham Ave.</address>
+  <address name="Igor Stravinsky" years="1939-1969" neighborhood="West Hollywood" lat="34.09413" lng="-118.38885">1260 N. Wetherly Drive</address>
+  <address name="Max Steiner" years="1929-1971" neighborhood="Beverly Hills" lat="34.084044" lng="-118.418774">1012 Cove Way, others</address>
+  <address name="Ernst Toch" years="1936-1941" neighborhood="Pacific Palisades" lat="34.03862680" lng="-118.51909538">601 Toyopa Drive</address>
+  <address name="Ernst Toch" years="1941-1949" neighborhood="Santa Monica" lat="34.045071" lng="-118.479066">811 Franklin Street</address>
+  <address name="Bruno Walter" years="1939-1962" neighborhood="Beverly Hills" lat="34.071831" lng="-118.409865">608 N. Bedford Drive</address>
+  <address name="Franz Waxman" years="1942-1952" neighborhood="Hollywood Hills" lat="34.122309" lng="-118.375850">8201 Mulholland Drive</address>
+  <address name="Kurt Weill" years="1942-1943" neighborhood="Bel Air" lat="34.081735" lng="-118.468572">881 Moraga Drive</address>
+  <address name="Alma Mahler Werfel" years="1940-1942" neighborhood="Hollywood Hills" lat="34.110608" lng="-118.34001">6900 Los Tilos Road</address>
+  <address name="Alma Mahler Werfel" years="1942-1952" neighborhood="Beverly Hills" lat="34.071862" lng="-118.409928">610 N. Bedford Drive</address>
+</locations>
+<!-- EXTRAS
+<address name="Bertolt Brecht" years="1941-1942" neighborhood="Santa Monica" lat="34.04058" lng="-118.484268">817 25th Street</address>
+<address name="Fritz Lang" years="1934-1954" neighborhood="Beverly Hills" lat="34.108231" lng="-118.421984">2141 Summitridge Drive</address>
+<address name="Fritz Lang" years="1934-1954" neighborhood="Beverly Hills" lat="34.097912" lng="-118.419890">1501 Summitridge Drive</address>
+<address name="Thomas Mann" years="1940" neighborhood="Brentwood Park" lat="34.062824" lng="-118.490651">441 N. Rockingham Ave.</address>
+<address name="Thomas Mann" years="1941-1942" neighborhood="Pacific Palisades" lat="34.042156" lng="-118.51092">470 Amalfi Drive</address>
+<address name="Kurt Weill" years="1944" neighborhood="Bel Air" lat="34.098109" lng="-118.452416">10640 Taranto Way</address>
+<address name="Kurt Weill" years="1945" neighborhood="Bel Air" lat="34.085508" lng="-118.445213">Hotel Bel Air</address>
+-->

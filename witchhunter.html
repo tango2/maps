@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>WitchHunter &amp; TrollFinder: Mapping the Evald Tang Kristensen Collection</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="maplibre-gl-3.6.2/dist/maplibre-gl.css">
+  <style>
+    html, body { margin: 0; height: 100%; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+
+    #panel {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 1;
+      background: rgba(20, 20, 20, 0.88);
+      color: #eee;
+      padding: 14px 16px;
+      border-radius: 8px;
+      width: 300px;
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+    }
+    #panel h1 {
+      font-size: 15px;
+      margin: 0 0 2px;
+    }
+    #panel .sub {
+      font-size: 12px;
+      color: #aaa;
+      margin: 0 0 12px;
+    }
+    #panel label, #panel legend {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #999;
+      margin: 10px 0 4px;
+      padding: 0;
+    }
+    #panel fieldset {
+      border: none;
+      margin: 0;
+      padding: 0;
+      min-width: 0;
+    }
+    #panel select, #panel input[type=range], #panel input[type=number] {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    #panel input[type=number] {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid #444;
+      color: #eee;
+      border-radius: 4px;
+      padding: 4px 6px;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+    #panel input[type=number]:focus-visible {
+      outline: 2px solid #7fa8bd;
+      outline-offset: 1px;
+    }
+    #panel .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    #panel .row .val {
+      font-size: 11px;
+      color: #ccc;
+      font-variant-numeric: tabular-nums;
+    }
+    #resetBtn, #denmarkBtn, #tfSearchBtn {
+      margin-top: 12px;
+      flex: 1;
+      padding: 7px 0;
+      background: #2b4c5e;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    #tfSearchBtn { width: 100%; }
+    #resetBtn:hover, #denmarkBtn:hover, #tfSearchBtn:hover { background: #35617a; }
+    #resetBtn:focus-visible, #denmarkBtn:focus-visible, #tfSearchBtn:focus-visible { outline: 2px solid #7fa8bd; outline-offset: 2px; }
+
+    #status {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #8fbf8f;
+      min-height: 14px;
+    }
+    #status.loading { color: #d9a25a; }
+    #status.error { color: #e6746a; }
+
+    /* Rotate/compass row: slider + a small visual compass that rotates with bearing */
+    .compass-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .compass-row input[type=range] { flex: 1; }
+    #compassDial {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #14181a;
+      border: 1px solid #444;
+      position: relative;
+      cursor: pointer;
+    }
+    #compassDial:focus-visible {
+      outline: 2px solid #7fa8bd;
+      outline-offset: 2px;
+    }
+    #compassDial .needle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 2px;
+      height: 12px;
+      background: #e6746a;
+      transform-origin: bottom center;
+      margin-left: -1px;
+      margin-top: -12px;
+    }
+    #compassDial .n-label {
+      position: absolute;
+      top: 1px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 7px;
+      color: #999;
+    }
+
+    /* Category checkbox list, one per ETK index, each swatch colored to match its tower */
+    #categoryList {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid #333;
+      border-radius: 5px;
+      padding: 4px 6px;
+      background: rgba(0,0,0,0.2);
+    }
+    .cat-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 0;
+      font-size: 11.5px;
+    }
+    .cat-row .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+    .cat-row label { display: inline; text-transform: none; letter-spacing: 0; color: #ddd; margin: 0; font-size: 11.5px; cursor: pointer; }
+    .cat-row input[type=checkbox] { flex-shrink: 0; width: auto; }
+
+    .layer-toggle-row {
+      display: flex;
+      gap: 14px;
+    }
+    .layer-toggle {
+      display: flex !important;
+      align-items: center;
+      gap: 5px;
+      text-transform: none;
+      letter-spacing: 0;
+      color: #ddd;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .layer-toggle input[type=checkbox] { width: auto; }
+
+    #placesDetails {
+      margin-top: 12px;
+      font-size: 11.5px;
+    }
+    #placesDetails summary {
+      cursor: pointer;
+      color: #ccc;
+      font-weight: 600;
+    }
+    #placesDetails summary:focus-visible {
+      outline: 2px solid #7fa8bd;
+      outline-offset: 2px;
+    }
+    .muted-note {
+      font-size: 10px;
+      color: #888;
+      margin: 6px 0;
+    }
+    #placesList {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid #333;
+      border-radius: 5px;
+      padding: 4px 6px;
+      background: rgba(0,0,0,0.2);
+    }
+    .places-group-label {
+      color: #aaa;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin: 6px 0 3px;
+    }
+    .place-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      color: #ddd;
+      padding: 3px 4px;
+      font-size: 11.5px;
+      cursor: pointer;
+      border-radius: 3px;
+    }
+    .place-btn:hover, .place-btn:focus-visible {
+      background: rgba(255,255,255,0.12);
+      outline: none;
+    }
+    .place-btn:focus-visible {
+      outline: 2px solid #7fa8bd;
+      outline-offset: -2px;
+    }
+
+    /* live rectangle drawn on screen while shift-dragging a TrollFinder search box */
+    #tfDragBox {
+      position: absolute;
+      border: 2px dashed #e6746a;
+      background: rgba(230, 116, 106, 0.15);
+      pointer-events: none;
+      display: none;
+      z-index: 2;
+    }
+
+    #trollfinderResults {
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1px solid #333;
+      border-radius: 5px;
+      padding: 6px 8px;
+      background: rgba(0,0,0,0.2);
+      font-size: 11px;
+      margin-top: 8px;
+    }
+    #trollfinderResults p { margin: 0 0 8px; }
+    #trollfinderResults b { display: block; color: #ccc; margin-bottom: 2px; }
+    #trollfinderResults.loading { color: #d9a25a; }
+    #trollfinderResults.error { color: #e6746a; }
+
+    .maplibregl-popup-content {
+      font-size: 12px;
+      max-width: 260px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .maplibregl-popup-content b { display: block; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+
+  <aside id="panel" aria-label="Map controls">
+    <h1>WitchHunter &amp; TrollFinder</h1>
+    <p class="sub">Story-count histograms as tiltable 3D columns, mapped across the Evald Tang Kristensen collection</p>
+
+    <label for="basemapSelect">Basemap</label>
+    <select id="basemapSelect">
+      <option value="osm" selected>Default OpenStreetMap</option>
+      <option value="high">High Boards</option>
+      <option value="low">Low Boards</option>
+    </select>
+
+    <fieldset>
+      <legend>ETK categories</legend>
+      <div id="categoryList"><!-- populated from indexCategories below --></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Layers</legend>
+      <div class="layer-toggle-row">
+        <label class="layer-toggle"><input id="toggleTowers" type="checkbox" checked> Towers</label>
+        <label class="layer-toggle"><input id="toggleHeat" type="checkbox" checked> Heat glow</label>
+      </div>
+    </fieldset>
+
+    <label for="tiltSlider">
+      <div class="row"><span>Tilt</span><span class="val" id="tiltVal">55&deg;</span></div>
+    </label>
+    <input id="tiltSlider" type="range" min="0" max="60" value="55" step="1">
+
+    <label for="bearingSlider">
+      <div class="row"><span>Rotate</span><span class="val" id="bearingVal">-20&deg;</span></div>
+    </label>
+    <div class="compass-row">
+      <input id="bearingSlider" type="range" min="-180" max="180" value="-20" step="1">
+      <div id="compassDial" role="button" tabindex="0" aria-label="Reset rotation to north">
+        <span class="n-label" aria-hidden="true">N</span>
+        <div class="needle" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:6px;">
+      <button id="resetBtn" type="button">Reset view</button>
+      <button id="denmarkBtn" type="button">View all Denmark</button>
+    </div>
+    <p style="font-size:10px; color:#888; margin:6px 0 0;">Towers are spread across the whole country &mdash; "View all Denmark" zooms out for context, but individual towers read best zoomed into a city, as on load.</p>
+
+    <div id="status" role="status" aria-live="polite">Loading witches&hellip;</div>
+
+    <details id="placesDetails">
+      <summary>Browse places (list view)</summary>
+      <p class="muted-note">Keyboard/screen-reader alternative to clicking towers directly on the map — flies to the place and opens the same info popup.</p>
+      <div id="placesList"><!-- populated per active category --></div>
+    </details>
+
+    <fieldset>
+      <legend>TrollFinder &mdash; keyword search</legend>
+      <p class="muted-note">Shift+drag a box on the map to rank keywords co-occurring with places in that region.</p>
+
+      <details id="tfCoordDetails">
+        <summary>Search by coordinates (keyboard-accessible)</summary>
+        <p class="muted-note">Alternative to dragging on the map &mdash; enter a bounding box directly.</p>
+
+        <label for="tfNorth">North latitude</label>
+        <input id="tfNorth" type="number" step="0.001" placeholder="e.g. 56.30">
+        <label for="tfSouth">South latitude</label>
+        <input id="tfSouth" type="number" step="0.001" placeholder="e.g. 56.00">
+        <label for="tfWest">West longitude</label>
+        <input id="tfWest" type="number" step="0.001" placeholder="e.g. 9.80">
+        <label for="tfEast">East longitude</label>
+        <input id="tfEast" type="number" step="0.001" placeholder="e.g. 10.60">
+
+        <button id="tfSearchBtn" type="button">Search region</button>
+      </details>
+
+      <div id="trollfinderResults" role="status" aria-live="polite"></div>
+    </fieldset>
+  </aside>
+
+  <main id="map" aria-label="Interactive map"></main>
+  <div id="tfDragBox" aria-hidden="true"></div>
+
+  <script src="maplibre-gl-3.6.2/dist/maplibre-gl.js"></script>
+  <script src="wms-tokens.js"></script>
+  <script>
+    // Production's indexColors (bootstrap/js/witchhunter.js) has real quality issues —
+    // ETK_revenantsplaces is #020202 (invisible on both a dark panel and most terrain),
+    // and ETK_strandings/ETK_heroes are the exact same pink. Rather than patch two
+    // values by hand, every category gets a color generated from an evenly-spaced hue
+    // wheel (fixed saturation/lightness so all 36 stay comfortably visible) — guarantees
+    // distinctness by construction instead of by manual bookkeeping.
+    function hslToHex(h, s, l) {
+      s /= 100; l /= 100;
+      var c = (1 - Math.abs(2 * l - 1)) * s;
+      var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+      var m = l - c / 2;
+      var r, g, b;
+      if (h < 60)       { r = c; g = x; b = 0; }
+      else if (h < 120) { r = x; g = c; b = 0; }
+      else if (h < 180) { r = 0; g = c; b = x; }
+      else if (h < 240) { r = 0; g = x; b = c; }
+      else if (h < 300) { r = x; g = 0; b = c; }
+      else              { r = c; g = 0; b = x; }
+      function hex(v) { return Math.round((v + m) * 255).toString(16).padStart(2, "0"); }
+      return "#" + hex(r) + hex(g) + hex(b);
+    }
+
+    function hexToRgba(hex, alpha) {
+      var r = parseInt(hex.slice(1, 3), 16);
+      var g = parseInt(hex.slice(3, 5), 16);
+      var b = parseInt(hex.slice(5, 7), 16);
+      return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+    }
+
+    // The raw data has no standalone place name, only a pre-formatted "storyID=>Place
+    // (placeID)<br>..." string — pull the first place name out for a readable label in
+    // the keyboard-accessible places list.
+    function firstPlaceName(placesHtml) {
+      var firstEntry = (placesHtml || "").split("<br>")[0];
+      var idx = firstEntry.indexOf("=>");
+      return idx === -1 ? firstEntry : firstEntry.slice(idx + 2);
+    }
+
+    var indexCategories = {
+      "ETK_churches": "Churches and their construction. Monasteries, holy springs, etc.",
+      "ETK_cunningfolk": "Cunning men and women and their activities",
+      "ETK_deathport": "Death portents",
+      "ETK_devil": "About the Devil and being in league with him",
+      "ETK_elves": "Elves",
+      "ETK_farmtowns": "Legends about farms and towns",
+      "ETK_femalerev": "Female revenants",
+      "ETK_forbears": "Our forbears' way of thinking and spiritual life",
+      "ETK_hauntrev": "Diverse hauntings and conjuring of revenants",
+      "ETK_heroes": "Giants and their sport",
+      "ETK_houses": "Houses and life in them",
+      "ETK_illnesses": "Human and cattle illnesses",
+      "ETK_lightport": "Lights and portents",
+      "ETK_manorlords": "Manor lords, ladies and mistresses",
+      "ETK_ministers": "Ministers",
+      "ETK_mound": "Mound dwellers (Hidden folk)",
+      "ETK_nisser": "Household spirits",
+      "ETK_oldagriculture": "Concerning earlier agricultural practices",
+      "ETK_outdoors": "Outdoor life",
+      "ETK_parties": "Social gatherings and parties",
+      "ETK_people": "Diverse people",
+      "ETK_placelegends": "Diverse place legends",
+      "ETK_plague": "Plague and illnesses",
+      "ETK_religious": "Religious legends",
+      "ETK_revenantsland": "Revenants on ill-gotten land",
+      "ETK_revenantsplaces": "Revenants in diverse places",
+      "ETK_robbers": "Robbers, murderers and thieves",
+      "ETK_smallkings": "Small kings and their feuds. Kings. Enemy invasions",
+      "ETK_strandings": "Strandings",
+      "ETK_travmonst": "Traveling monsters",
+      "ETK_treasure": "Legends about treasure",
+      "ETK_villeinage": "From the time of villeinage",
+      "ETK_waterspirits": "Water spirits",
+      "ETK_werenight": "Werewolves and nightmares",
+      "ETK_witches": "Witches and their sport",
+      "ETK_wivernsetc": "Wiverns and small creepy-crawlies"
+    };
+
+    // Alphabetical key order (matches how the checkbox list is built below) so colors
+    // stay stable across reloads regardless of any future re-ordering of the object above.
+    var CATEGORY_IDS = Object.keys(indexCategories).sort();
+    var indexColors = {};
+    CATEGORY_IDS.forEach(function (id, i) {
+      var hue = Math.round((i * 360) / CATEGORY_IDS.length);
+      indexColors[id] = hslToHex(hue, 68, 50);
+    });
+
+    // Categories pre-checked on load, so the map isn't blank before the user picks anything.
+    var DEFAULT_ACTIVE = ["ETK_witches"];
+
+    var HEIGHT_SCALE = 600; // meters of extrusion per story at this place
+
+    // Starting framed on a dense cluster (Aarhus) rather than the whole country:
+    // with hundreds of points spread across all of Denmark, each tower's footprint is
+    // under a pixel wide at country zoom — technically there but invisible. Zoomed
+    // to a city, the same towers read clearly. DENMARK_VIEW below is offered as an
+    // explicit "zoom back out for context" option rather than the default.
+    var INITIAL_VIEW = {
+      center: [10.2, 56.15],
+      zoom: 10.5,
+      pitch: 55,
+      bearing: -20
+    };
+    var DENMARK_VIEW = {
+      center: [10.487695, 56.1],
+      zoom: 7,
+      pitch: 30,
+      bearing: 0
+    };
+
+    // Same two historical map-sheet WMS layers used by the production tool's
+    // switchBasemap()/High-Low Boards, expressed as MapLibre WMS raster sources via
+    // the {bbox-epsg-3857} template token (the native way MapLibre supports WMS).
+    function wmsTiles(baseUrl, layerName) {
+      return baseUrl +
+        "&SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1" +
+        "&LAYERS=" + layerName +
+        "&FORMAT=image/png&TRANSPARENT=true&SRS=EPSG:3857" +
+        "&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}";
+    }
+    // WMS_TOKENS comes from wms-tokens.js (gitignored, see wms-tokens.example.js) —
+    // fall back to empty tokens so a clone without that file doesn't throw, it just
+    // won't load High/Low Boards imagery.
+    var wmsTokens = (typeof WMS_TOKENS !== "undefined") ? WMS_TOKENS : { highBoards: "", lowBoards: "" };
+    var HIGH_BOARDS_URL = wmsTiles(
+      "https://api.dataforsyningen.dk/topo20_hoeje_maalebordsblade_DAF?token=" + wmsTokens.highBoards,
+      "dtk_hoeje_maalebordsblade"
+    );
+    var LOW_BOARDS_URL = wmsTiles(
+      "https://api.dataforsyningen.dk/service?servicename=topo20_lave_maalebordsblade_DAF&token=" + wmsTokens.lowBoards,
+      "dtk_lave_maalebordsblade"
+    );
+
+    var map = new maplibregl.Map({
+      container: "map",
+      style: {
+        version: 8,
+        sources: {
+          "osm": {
+            type: "raster",
+            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+            tileSize: 256,
+            attribution: "&copy; OpenStreetMap contributors"
+          },
+          "highboards": { type: "raster", tiles: [HIGH_BOARDS_URL], tileSize: 256 },
+          "lowboards": { type: "raster", tiles: [LOW_BOARDS_URL], tileSize: 256 }
+        },
+        layers: [
+          { id: "osm", type: "raster", source: "osm" },
+          { id: "highboards", type: "raster", source: "highboards", layout: { visibility: "none" } },
+          { id: "lowboards", type: "raster", source: "lowboards", layout: { visibility: "none" } }
+        ]
+      },
+      center: INITIAL_VIEW.center,
+      zoom: INITIAL_VIEW.zoom,
+      pitch: INITIAL_VIEW.pitch,
+      bearing: INITIAL_VIEW.bearing
+    });
+
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+
+    function switchBasemap(value) {
+      map.setLayoutProperty("osm", "visibility", value === "osm" ? "visible" : "none");
+      map.setLayoutProperty("highboards", "visibility", value === "high" ? "visible" : "none");
+      map.setLayoutProperty("lowboards", "visibility", value === "low" ? "visible" : "none");
+    }
+    document.getElementById("basemapSelect").addEventListener("change", function (e) {
+      switchBasemap(e.target.value);
+    });
+
+    var statusEl = document.getElementById("status");
+    function setStatus(text, kind) {
+      statusEl.textContent = text;
+      statusEl.className = kind || "";
+    }
+
+    var currentPopup = null;
+
+    // Global layer toggles — independent of which categories are checked, these control
+    // whether the towers and/or the heat glow are visible for whichever ARE checked.
+    var showTowers = true;
+    var showHeat = true;
+
+    // Build the checkbox list from indexCategories, sorted alphabetically by label.
+    var categoryListEl = document.getElementById("categoryList");
+    Object.keys(indexCategories).sort(function (a, b) {
+      return indexCategories[a].localeCompare(indexCategories[b]);
+    }).forEach(function (id) {
+      var row = document.createElement("div");
+      row.className = "cat-row";
+
+      var swatch = document.createElement("span");
+      swatch.className = "swatch";
+      swatch.style.background = indexColors[id];
+
+      var checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.id = "cb-" + id;
+      checkbox.checked = DEFAULT_ACTIVE.indexOf(id) !== -1;
+      checkbox.addEventListener("change", function (e) {
+        toggleCategory(id, e.target.checked);
+      });
+
+      var label = document.createElement("label");
+      label.setAttribute("for", "cb-" + id);
+      label.textContent = indexCategories[id];
+
+      row.appendChild(checkbox);
+      row.appendChild(swatch);
+      row.appendChild(label);
+      categoryListEl.appendChild(row);
+    });
+
+    // Turn Point features into small square Polygon footprints so fill-extrusion has
+    // geometry to extrude; only `count` needs to travel as a property since color is
+    // fixed per layer (one layer per active category).
+    function pointsToTowerPolygons(pointFeatureCollection) {
+      var half = 0.004; // degrees, ~ a few hundred meters at Danish latitudes
+      var polygons = pointFeatureCollection.features.map(function (f) {
+        var lon = f.geometry.coordinates[0];
+        var lat = f.geometry.coordinates[1];
+        var count = parseInt(f.properties.count, 10) || 1;
+        return {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [[
+              [lon - half, lat - half],
+              [lon + half, lat - half],
+              [lon + half, lat + half],
+              [lon - half, lat + half],
+              [lon - half, lat - half]
+            ]]
+          },
+          properties: {
+            count: count,
+            stories: f.properties.stories,
+            places: f.properties.places
+          }
+        };
+      });
+      return { type: "FeatureCollection", features: polygons };
+    }
+
+    // categoryId -> raw fetched GeoJSON (cached so re-checking a box doesn't refetch)
+    var loadedCategoryData = {};
+    // categoryId -> true while its layer is currently on the map
+    var activeCategories = {};
+
+    function layerId(categoryId) { return "towers-" + categoryId; }
+    function heatLayerId(categoryId) { return "heat-" + categoryId; }
+
+    // Shared by the direct map-click handler and the keyboard-accessible places list
+    // below, so both paths produce the exact same popup.
+    function showPlacePopup(categoryId, lngLat, props) {
+      if (currentPopup) currentPopup.remove();
+      currentPopup = new maplibregl.Popup()
+        .setLngLat(lngLat)
+        .setHTML("<b>" + indexCategories[categoryId] + " &mdash; " + props.count + " " +
+          (props.count == 1 ? "story" : "stories") + "</b>" + props.places)
+        .addTo(map);
+    }
+
+    // Keyboard/screen-reader alternative to clicking a tower on the map directly (the
+    // MapLibre canvas has no per-feature keyboard interaction) — one button per place,
+    // grouped by active category, that flies to the place and opens the same popup.
+    var placesListEl = document.getElementById("placesList");
+    function renderPlacesList() {
+      placesListEl.innerHTML = "";
+      var active = activeCategoryIds();
+      if (active.length === 0) {
+        var none = document.createElement("p");
+        none.className = "muted-note";
+        none.style.margin = "0";
+        none.textContent = "No categories selected.";
+        placesListEl.appendChild(none);
+        return;
+      }
+      active.forEach(function (categoryId) {
+        var data = loadedCategoryData[categoryId];
+        if (!data) return;
+
+        var groupLabel = document.createElement("div");
+        groupLabel.className = "places-group-label";
+        groupLabel.textContent = indexCategories[categoryId];
+        placesListEl.appendChild(groupLabel);
+
+        data.features.forEach(function (f) {
+          var count = parseInt(f.properties.count, 10) || 1;
+          var name = firstPlaceName(f.properties.places) || "Unnamed place";
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "place-btn";
+          btn.textContent = name + " — " + count + " " + (count === 1 ? "story" : "stories");
+          btn.addEventListener("click", function () {
+            var lngLat = f.geometry.coordinates;
+            map.easeTo({ center: lngLat, duration: 500 });
+            showPlacePopup(categoryId, lngLat, f.properties);
+          });
+          placesListEl.appendChild(btn);
+        });
+      });
+    }
+
+    function updateStatus() {
+      var active = Object.keys(activeCategories).filter(function (id) { return activeCategories[id]; });
+      if (active.length === 0) {
+        setStatus("No categories selected — check one on the left.");
+        renderPlacesList();
+        return;
+      }
+      var totalPlaces = 0, tallest = 0;
+      active.forEach(function (id) {
+        var data = loadedCategoryData[id];
+        if (!data) return;
+        totalPlaces += data.features.length;
+        data.features.forEach(function (f) {
+          var c = parseInt(f.properties.count, 10) || 0;
+          if (c > tallest) tallest = c;
+        });
+      });
+      setStatus(active.length + " " + (active.length === 1 ? "category" : "categories") +
+        " · " + totalPlaces + " places · tallest tower = " + tallest + " stories");
+      renderPlacesList();
+    }
+
+    function addCategoryLayer(categoryId) {
+      var data = loadedCategoryData[categoryId];
+      var color = indexColors[categoryId];
+
+      // Heat density layer, added first so it renders below the towers. Uses the raw
+      // Point features directly (heatmap layers require points, not the extruded
+      // polygons) — density ramps from transparent up to the category's own color, so
+      // overlapping categories' heat zones stay as distinguishable as their towers.
+      var heatId = heatLayerId(categoryId);
+      map.addSource(heatId, { type: "geojson", data: data });
+      map.addLayer({
+        id: heatId,
+        type: "heatmap",
+        source: heatId,
+        layout: { visibility: showHeat ? "visible" : "none" },
+        paint: {
+          // floor of 0.2 so even lone 1-story points register — most places in this
+          // data have low counts, so a weight that starts at 0 left them invisible
+          "heatmap-weight": ["interpolate", ["linear"], ["to-number", ["get", "count"]], 0, 0.2, 20, 1],
+          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 7, 2, 12, 4],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 7, 22, 12, 55],
+          "heatmap-opacity": 0.8,
+          // early color stops (not just a 0→1 jump) so low/medium density is already
+          // visibly tinted instead of needing to build all the way up to look like anything
+          "heatmap-color": [
+            "interpolate", ["linear"], ["heatmap-density"],
+            0, "rgba(0,0,0,0)",
+            0.1, hexToRgba(color, 0.35),
+            0.35, hexToRgba(color, 0.65),
+            1, hexToRgba(color, 0.95)
+          ]
+        }
+      });
+
+      // Tower (fill-extrusion) layer, added second so it sits on top of the heat layer.
+      var towerData = pointsToTowerPolygons(data);
+      var id = layerId(categoryId);
+      map.addSource(id, { type: "geojson", data: towerData });
+      map.addLayer({
+        id: id,
+        type: "fill-extrusion",
+        source: id,
+        layout: { visibility: showTowers ? "visible" : "none" },
+        paint: {
+          "fill-extrusion-height": ["*", ["get", "count"], HEIGHT_SCALE],
+          "fill-extrusion-base": 0,
+          "fill-extrusion-color": color,
+          "fill-extrusion-opacity": 0.85
+        }
+      });
+
+      map.on("click", id, function (e) {
+        showPlacePopup(categoryId, e.lngLat, e.features[0].properties);
+      });
+      map.on("mouseenter", id, function () { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", id, function () { map.getCanvas().style.cursor = ""; });
+    }
+
+    function removeCategoryLayer(categoryId) {
+      var id = layerId(categoryId);
+      var heatId = heatLayerId(categoryId);
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+      if (map.getLayer(heatId)) map.removeLayer(heatId);
+      if (map.getSource(heatId)) map.removeSource(heatId);
+    }
+
+    function toggleCategory(categoryId, checked) {
+      activeCategories[categoryId] = checked;
+
+      if (!checked) {
+        removeCategoryLayer(categoryId);
+        updateStatus();
+        return;
+      }
+
+      if (loadedCategoryData[categoryId]) {
+        addCategoryLayer(categoryId);
+        updateStatus();
+        return;
+      }
+
+      setStatus("Loading " + indexCategories[categoryId] + "…", "loading");
+      fetch("witchhunter/geojson/" + categoryId + ".json")
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          loadedCategoryData[categoryId] = data;
+          // the checkbox may have been unchecked again while the fetch was in flight
+          if (activeCategories[categoryId]) addCategoryLayer(categoryId);
+          updateStatus();
+        })
+        .catch(function (err) {
+          setStatus("Failed to load " + categoryId + ": " + err.message, "error");
+          activeCategories[categoryId] = false;
+          document.getElementById("cb-" + categoryId).checked = false;
+        });
+    }
+
+    map.on("load", function () {
+      DEFAULT_ACTIVE.forEach(function (id) { toggleCategory(id, true); });
+    });
+
+    function activeCategoryIds() {
+      return Object.keys(activeCategories).filter(function (id) { return activeCategories[id]; });
+    }
+
+    document.getElementById("toggleTowers").addEventListener("change", function (e) {
+      showTowers = e.target.checked;
+      activeCategoryIds().forEach(function (id) {
+        var lid = layerId(id);
+        if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", showTowers ? "visible" : "none");
+      });
+    });
+
+    document.getElementById("toggleHeat").addEventListener("change", function (e) {
+      showHeat = e.target.checked;
+      activeCategoryIds().forEach(function (id) {
+        var lid = heatLayerId(id);
+        if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", showHeat ? "visible" : "none");
+      });
+    });
+
+    var tiltSlider = document.getElementById("tiltSlider");
+    var tiltVal = document.getElementById("tiltVal");
+    tiltSlider.addEventListener("input", function (e) {
+      var pitch = Number(e.target.value);
+      map.setPitch(pitch);
+      tiltVal.textContent = pitch + "°";
+    });
+    // keep the slider in sync when the user tilts via right-click-drag instead
+    map.on("pitch", function () {
+      var p = Math.round(map.getPitch());
+      tiltSlider.value = p;
+      tiltVal.textContent = p + "°";
+    });
+
+    // Rotate/compass control: a labeled slider plus a small dial with a needle that
+    // visually tracks the current bearing — click the dial to snap back to north.
+    var bearingSlider = document.getElementById("bearingSlider");
+    var bearingVal = document.getElementById("bearingVal");
+    var compassNeedle = document.querySelector("#compassDial .needle");
+
+    function setBearingUI(bearing) {
+      bearingSlider.value = bearing;
+      bearingVal.textContent = Math.round(bearing) + "°";
+      compassNeedle.style.transform = "rotate(" + bearing + "deg)";
+    }
+    bearingSlider.addEventListener("input", function (e) {
+      var bearing = Number(e.target.value);
+      map.setBearing(bearing);
+      setBearingUI(bearing);
+    });
+    // keep the slider + needle in sync when the user rotates via drag instead
+    map.on("rotate", function () {
+      setBearingUI(map.getBearing());
+    });
+    var compassDial = document.getElementById("compassDial");
+    function resetNorth() {
+      map.easeTo({ bearing: 0, duration: 500 });
+    }
+    compassDial.addEventListener("click", resetNorth);
+    compassDial.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        resetNorth();
+      }
+    });
+    setBearingUI(INITIAL_VIEW.bearing);
+
+    document.getElementById("resetBtn").addEventListener("click", function () {
+      map.easeTo({
+        center: INITIAL_VIEW.center,
+        zoom: INITIAL_VIEW.zoom,
+        pitch: INITIAL_VIEW.pitch,
+        bearing: INITIAL_VIEW.bearing,
+        duration: 600
+      });
+    });
+
+    document.getElementById("denmarkBtn").addEventListener("click", function () {
+      map.easeTo({
+        center: DENMARK_VIEW.center,
+        zoom: DENMARK_VIEW.zoom,
+        pitch: DENMARK_VIEW.pitch,
+        bearing: DENMARK_VIEW.bearing,
+        duration: 800
+      });
+    });
+
+    // ============ TrollFinder — keyword search within a dragged region ============
+    // Ported from bootstrap/js/witchhunter.js. loadTrollFinderData/findKeywordsInBox
+    // are pure functions with no mapping-library dependency, so they're carried over
+    // essentially unchanged; only the box-drawing interaction and result rendering are
+    // new (OpenLayers had a built-in DragBox interaction, MapLibre doesn't).
+
+    var trollfinderData = null;
+    var tfResultsEl = document.getElementById("trollfinderResults");
+
+    function setTfStatus(text, kind) {
+      tfResultsEl.textContent = text;
+      tfResultsEl.className = kind || "";
+    }
+
+    function loadTrollFinderData(callback) {
+      if (trollfinderData) { callback(); return; }
+      setTfStatus("Loading keyword data (3MB, first use only)…", "loading");
+      fetch("trollfinder_data.json")
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (d) {
+          trollfinderData = d;
+          callback();
+        })
+        .catch(function (err) {
+          setTfStatus("Failed to load trollfinder_data.json: " + err.message, "error");
+        });
+    }
+
+    function findKeywordsInBox(lat1, lon1, lat2, lon2, max) {
+      var places = trollfinderData.places;
+      var placeKw = trollfinderData.place_kw;
+      var keywords = trollfinderData.keywords;
+      var totalPlaces = trollfinderData.total_places_mentioned;
+
+      var matchedPlaceIDs = [];
+      for (var pid in places) {
+        var p = places[pid];
+        if (p.la >= lat1 && p.la <= lat2 && p.lo >= lon1 && p.lo <= lon2) {
+          matchedPlaceIDs.push(pid);
+        }
+      }
+
+      var inKeywords = {};
+      var regionalCooccurrences = 0;
+      matchedPlaceIDs.forEach(function (pid) {
+        var kwCounts = placeKw[pid] || {};
+        for (var kid in kwCounts) {
+          var freq = kwCounts[kid];
+          inKeywords[kid] = (inKeywords[kid] || 0) + freq;
+          regionalCooccurrences += freq;
+        }
+      });
+
+      var kwIds = Object.keys(inKeywords).sort(function (a, b) { return inKeywords[b] - inKeywords[a]; });
+
+      function rawHtml() {
+        var s = "<p><b>Raw keyword counts</b>";
+        var top = kwIds.slice(0, max);
+        top.forEach(function (kid, i) {
+          var kw = keywords[kid];
+          if (kw) s += (i + 1) + ". " + kw.t + ": " + inKeywords[kid] + " times in region<br>";
+        });
+        return s + "</p>";
+      }
+
+      function rfipfHtml() {
+        var scores = {};
+        kwIds.forEach(function (kid) {
+          var kw = keywords[kid];
+          if (!kw || !kw.p || kw.p === 0) return;
+          var rf = inKeywords[kid] / regionalCooccurrences;
+          var ipf = Math.log(totalPlaces / kw.p);
+          scores[kid] = rf * ipf;
+        });
+        var sorted = Object.keys(scores).sort(function (a, b) { return scores[b] - scores[a]; });
+        var s = "<p><b>RF-IPF scores</b>";
+        sorted.slice(0, max).forEach(function (kid, i) {
+          var kw = keywords[kid];
+          if (kw) s += (i + 1) + ". " + kw.t + ": " + scores[kid].toFixed(6) +
+            " (" + inKeywords[kid] + " times in region, " + kw.p + " times globally)<br>";
+        });
+        return s + "</p>";
+      }
+
+      function normalizedHtml() {
+        var normScores = {};
+        kwIds.forEach(function (kid) {
+          var kw = keywords[kid];
+          if (!kw || !kw.p || kw.p === 0) return;
+          normScores[kid] = inKeywords[kid] / kw.p;
+        });
+        var sorted = Object.keys(normScores).sort(function (a, b) { return normScores[b] - normScores[a]; });
+        var s = "<p><b>Normalized by global frequency</b>";
+        sorted.slice(0, max).forEach(function (kid, i) {
+          var kw = keywords[kid];
+          if (kw) s += (i + 1) + ". " + kw.t + ": " + normScores[kid].toFixed(2) +
+            " (" + inKeywords[kid] + " times in region, " + kw.p + " times globally)<br>";
+        });
+        return s + "</p>";
+      }
+
+      var features = [];
+      matchedPlaceIDs.forEach(function (pid) {
+        var p = places[pid];
+        features.push({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [p.lo, p.la] },
+          properties: { placeNames: p.n }
+        });
+      });
+
+      return {
+        raw: rawHtml(),
+        rfipf: rfipfHtml(),
+        normalized: normalizedHtml(),
+        points: { type: "FeatureCollection", features: features },
+        matchCount: matchedPlaceIDs.length
+      };
+    }
+
+    function drawTrollfinderBox(lat1, lon1, lat2, lon2) {
+      var boxGeojson = {
+        type: "Feature",
+        geometry: {
+          type: "Polygon",
+          coordinates: [[[lon1, lat1], [lon2, lat1], [lon2, lat2], [lon1, lat2], [lon1, lat1]]]
+        }
+      };
+      if (map.getSource("tf-box")) {
+        map.getSource("tf-box").setData(boxGeojson);
+      } else {
+        map.addSource("tf-box", { type: "geojson", data: boxGeojson });
+        map.addLayer({
+          id: "tf-box-fill", type: "fill", source: "tf-box",
+          paint: { "fill-color": "#e6746a", "fill-opacity": 0.08 }
+        });
+        map.addLayer({
+          id: "tf-box-line", type: "line", source: "tf-box",
+          paint: { "line-color": "#e6746a", "line-width": 2, "line-dasharray": [2, 2] }
+        });
+      }
+    }
+
+    function drawTrollfinderPoints(pointsGeojson) {
+      if (map.getSource("tf-points")) {
+        map.getSource("tf-points").setData(pointsGeojson);
+      } else {
+        map.addSource("tf-points", { type: "geojson", data: pointsGeojson });
+        // decorative only — the keyword rankings in #trollfinderResults are the
+        // actual content; these circles just show *where* the matches are, so they
+        // don't need their own click/keyboard interaction to stay WCAG-conformant.
+        map.addLayer({
+          id: "tf-points-circle", type: "circle", source: "tf-points",
+          paint: {
+            "circle-radius": 4,
+            "circle-color": "#e6746a",
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-width": 1
+          }
+        });
+      }
+    }
+
+    function runTrollfinderSearch(lat1, lon1, lat2, lon2) {
+      // keep the coordinate fields in sync regardless of which path (drag or typed)
+      // triggered the search, same pattern as the tilt/bearing slider ↔ drag sync
+      document.getElementById("tfNorth").value = lat2.toFixed(4);
+      document.getElementById("tfSouth").value = lat1.toFixed(4);
+      document.getElementById("tfWest").value = lon1.toFixed(4);
+      document.getElementById("tfEast").value = lon2.toFixed(4);
+
+      drawTrollfinderBox(lat1, lon1, lat2, lon2);
+      setTfStatus("Counting keywords in the specified region…", "loading");
+
+      loadTrollFinderData(function () {
+        try {
+          var result = findKeywordsInBox(lat1, lon1, lat2, lon2, 10);
+          drawTrollfinderPoints(result.points);
+          if (result.matchCount === 0) {
+            tfResultsEl.innerHTML = "<p>No places found in this region.</p>";
+          } else {
+            tfResultsEl.innerHTML =
+              "<p>" + result.matchCount + " place" + (result.matchCount === 1 ? "" : "s") + " in region</p>" +
+              result.raw + result.rfipf + result.normalized;
+          }
+          tfResultsEl.className = "";
+        } catch (err) {
+          setTfStatus("TrollFinder error: " + err.message, "error");
+        }
+      });
+    }
+
+    // --- Mouse path: shift+drag a box directly on the map ---
+    var tfDragBoxEl = document.getElementById("tfDragBox");
+    var tfDragStart = null;
+
+    map.getCanvasContainer().addEventListener("mousedown", function (e) {
+      if (!e.shiftKey) return;
+      e.preventDefault();
+      map.dragPan.disable();
+      map.dragRotate.disable();
+      var rect = map.getCanvasContainer().getBoundingClientRect();
+      tfDragStart = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      tfDragBoxEl.style.left = tfDragStart.x + "px";
+      tfDragBoxEl.style.top = tfDragStart.y + "px";
+      tfDragBoxEl.style.width = "0px";
+      tfDragBoxEl.style.height = "0px";
+      tfDragBoxEl.style.display = "block";
+
+      function onMove(e) {
+        var r = map.getCanvasContainer().getBoundingClientRect();
+        var x = e.clientX - r.left, y = e.clientY - r.top;
+        tfDragBoxEl.style.left = Math.min(x, tfDragStart.x) + "px";
+        tfDragBoxEl.style.top = Math.min(y, tfDragStart.y) + "px";
+        tfDragBoxEl.style.width = Math.abs(x - tfDragStart.x) + "px";
+        tfDragBoxEl.style.height = Math.abs(y - tfDragStart.y) + "px";
+      }
+
+      function onUp(e) {
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        map.dragPan.enable();
+        map.dragRotate.enable();
+        tfDragBoxEl.style.display = "none";
+
+        var r = map.getCanvasContainer().getBoundingClientRect();
+        var endX = e.clientX - r.left, endY = e.clientY - r.top;
+        // ignore accidental clicks/tiny drags
+        if (Math.abs(endX - tfDragStart.x) < 5 && Math.abs(endY - tfDragStart.y) < 5) {
+          tfDragStart = null;
+          return;
+        }
+        var p1 = map.unproject([tfDragStart.x, tfDragStart.y]);
+        var p2 = map.unproject([endX, endY]);
+        tfDragStart = null;
+        runTrollfinderSearch(
+          Math.min(p1.lat, p2.lat), Math.min(p1.lng, p2.lng),
+          Math.max(p1.lat, p2.lat), Math.max(p1.lng, p2.lng)
+        );
+      }
+
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+    });
+
+    // --- Keyboard-accessible path: typed bounding box, same search + rendering ---
+    document.getElementById("tfSearchBtn").addEventListener("click", function () {
+      var north = parseFloat(document.getElementById("tfNorth").value);
+      var south = parseFloat(document.getElementById("tfSouth").value);
+      var west = parseFloat(document.getElementById("tfWest").value);
+      var east = parseFloat(document.getElementById("tfEast").value);
+      if ([north, south, west, east].some(isNaN)) {
+        setTfStatus("Enter all four coordinates (North, South, West, East) to search.", "error");
+        return;
+      }
+      if (north <= south || east <= west) {
+        setTfStatus("North must be greater than South, and East greater than West.", "error");
+        return;
+      }
+      map.fitBounds([[west, south], [east, north]], { padding: 60, duration: 600 });
+      runTrollfinderSearch(south, west, north, east);
+    });
+  </script>
+
+</body>
+</html>
