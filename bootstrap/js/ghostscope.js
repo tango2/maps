@@ -76,7 +76,8 @@ function initialize() {
   currentTileLayer = po.image().url(localOSMUrl);
   map.add(currentTileLayer);
 
-  document.getElementById('infopane').innerHTML = helpText;
+  bindGhostTabEvents();
+  renderGhostPane();   // no categories checked yet, so this shows the help text
 
   map.on("mouseout", function() { console.log(map.center()); });
 
@@ -192,6 +193,8 @@ function drawMarkers(itemName) {
 
 function lineClick(f, evt) {
 
+  activateGhostFromMap(f.getAttribute("index"));
+
   var storiesWord = " stories ";
   var mentionWord = " mention ";
   var freq = f.getAttribute("freq");
@@ -242,6 +245,8 @@ function lineClick(f, evt) {
 }
 
 function markerClick(f, evt) {
+
+  activateGhostFromMap(f.getAttribute("index"));
 
   var storiesWord = " stories ";
   var mentionWord = " mention ";
@@ -480,42 +485,124 @@ function checkServerForFile(url) {
   });
 }
 */
-function loadGraphs(indexName) {
+// ---------------------------------------------------------------------------
+// GhostScope tabs: every category checked in the sidebar (TreasureX layer on
+// the map) gets its own tab in the info pane holding that category's direction
+// graphs. Tabs follow the order the categories were checked; the newest one is
+// shown first. Unchecking a category removes its tab.
+// ---------------------------------------------------------------------------
 
-  imagename = indexName;
-  var imgprefix = 'witchhunter/direction_graphs/' + imagename;
-  var imgDims = 'width="400px" height="400px"';
-  var imgpath = "";
-  var imgHTML = "<p><b>Storytellers' collective mental geography of this topic:</b></p>";
-  
-  //document.getElementById("imagearea").innerHTML = imgHTML;
+var ghostCategories = [];   // checked categories, in the order they were checked
+var activeGhost = null;     // category whose tab is showing
 
-  //var imgpath = imgprefix + "_distances.png";
-  //imgHTML += '<img src="'+imgpath+'" ' + imgDims + '>';
-  
-  imgpath = imgprefix + "_cart.png";
-  imgHTML += '<img src="'+imgpath+'" ' + imgDims + '>';
-  
-  imgpath = imgprefix + "_binhist.png";
-  imgHTML += '<img src="'+imgpath+'" ' + imgDims + '>';
-  
-  imgpath = imgprefix + "_bearings.png";
-  imgHTML += '<img src="'+imgpath+'" ' + imgDims + '>';
-  
-  imgpath = imgprefix + "_logplot.png";
-  imgHTML += '<img src="'+imgpath+'" ' + imgDims + '>';
-  
-  imgpath = imgprefix + "_normdist.png";
-  imgHTML += '<img src="'+imgpath+'" ' + imgDims + '>';
-/*
-  imgpath = imgprefix + "_cart.png";
-  pollImage(imgpath);
-  
-  imgpath = imgprefix + "_cart2.png";
-  pollImage(imgpath);
-  */
-  document.getElementById("infopane").innerHTML = imgHTML;
-  
+// The five graphs shown per category (file suffix + alt text). Alt text follows
+// the titles drawn inside the images.
+var ghostGraphs = [
+  {suffix: "cart",     alt: "heat map of the places mentioned, relative to the storyteller (east-west and north-south distance in km, log10 scale)"},
+  {suffix: "binhist",  alt: "polar histogram of the bearings to the places mentioned, 30 degree bins"},
+  {suffix: "bearings", alt: "polar histogram of the bearings to the places mentioned, 1 degree bins"},
+  {suffix: "logplot",  alt: "polar plot of the places mentioned by bearing and distance (km, log10 scale)"},
+  {suffix: "normdist", alt: "normalized number of places mentioned by distance, 1 km bins"}
+];
+
+function categoryLabel(name) {
+  var label = $("#" + name).parent().find("label").text();
+  return label || indexCategories[name] || name;
+}
+
+function renderGhostPane() {
+  var pane = $("#infopane").empty();
+
+  if (ghostCategories.length === 0) {
+    pane.html(helpText);
+    return;
+  }
+
+  var tablist = $('<ul class="nav nav-tabs ghost-tabs" role="tablist" aria-label="GhostScope categories"></ul>');
+  ghostCategories.forEach(function(name) {
+    var isActive = (name === activeGhost);
+    var tab = $('<a href="#" role="tab" aria-controls="ghostpanel"></a>')
+      .attr({id: "ghosttab-" + name, "aria-selected": String(isActive), tabindex: isActive ? 0 : -1})
+      .data("category", name)
+      .append($('<span class="ghost-swatch" aria-hidden="true"></span>').css("background-color", indexColors[name]))
+      .append(document.createTextNode(categoryLabel(name)));
+    $('<li role="presentation"></li>').toggleClass("active", isActive).append(tab).appendTo(tablist);
+  });
+
+  var panel = $('<div id="ghostpanel" class="ghost-panel" role="tabpanel"></div>')
+    .attr("aria-labelledby", "ghosttab-" + activeGhost);
+  panel.append($("<p></p>").append($("<b></b>").text("Storytellers' collective mental geography of this topic: " + categoryLabel(activeGhost))));
+  ghostGraphs.forEach(function(g) {
+    panel.append($("<img>").attr({
+      src: "witchhunter/direction_graphs/" + activeGhost + "_" + g.suffix + ".png",
+      alt: categoryLabel(activeGhost) + ": " + g.alt,
+      width: 400,
+      height: 400
+    }));
+  });
+
+  pane.append(tablist).append(panel);
+}
+
+function addGhostTab(indexName) {
+  if ($.inArray(indexName, ghostCategories) == -1) {
+    ghostCategories.push(indexName);
+  }
+  activeGhost = indexName;
+  renderGhostPane();
+}
+
+function showGhostTab(indexName, keepFocus) {
+  activeGhost = indexName;
+  renderGhostPane();
+  if (keepFocus) {
+    $("#ghosttab-" + indexName).focus();
+  }
+}
+
+// Called when a map marker, line or arrow is clicked: bring up the tab of the
+// category that element belongs to. The other checked categories keep their tabs
+// and their overlays on the map.
+function activateGhostFromMap(indexName) {
+  if (indexName && indexName !== activeGhost && $.inArray(indexName, ghostCategories) != -1) {
+    showGhostTab(indexName, false);
+  }
+}
+
+function removeGhostTab(indexName) {
+  var pos = $.inArray(indexName, ghostCategories);
+  if (pos == -1) {
+    return;
+  }
+  ghostCategories.splice(pos, 1);
+  if (activeGhost === indexName) {
+    // show the tab that slid into its place, else the one before it, else none
+    activeGhost = ghostCategories[pos] || ghostCategories[pos - 1] || null;
+  }
+  renderGhostPane();
+}
+
+// Mouse and keyboard handling for the tab strip (the tabs are re-rendered on
+// every change, so the handlers are delegated from #infopane).
+function bindGhostTabEvents() {
+  $("#infopane").on("click", "a[role=tab]", function(evt) {
+    evt.preventDefault();
+    showGhostTab($(this).data("category"), false);
+  });
+
+  $("#infopane").on("keydown", "a[role=tab]", function(evt) {
+    var pos = $.inArray($(this).data("category"), ghostCategories);
+    var target = -1;
+    switch (evt.which) {
+      case 37: target = (pos + ghostCategories.length - 1) % ghostCategories.length; break; // left arrow
+      case 39: target = (pos + 1) % ghostCategories.length; break;                           // right arrow
+      case 36: target = 0; break;                                                            // home
+      case 35: target = ghostCategories.length - 1; break;                                   // end
+      default: return;
+    }
+    evt.preventDefault();
+    showGhostTab(ghostCategories[target], true);
+  });
 }
 
 function indexClicked(cbox) {
@@ -525,14 +612,14 @@ function indexClicked(cbox) {
     $(cbox).parent().find("label").css("background-color", indexColors[indexName]);
     $(cbox).parent().find("label").css("color", textColor);
     drawVectors(indexName);
-    loadGraphs(indexName);
+    addGhostTab(indexName);
     drawMarkers(indexName);
   } else {
   	$(cbox).parent().find("label").css("background-color", "#f5f5f5");
     $(cbox).parent().find("label").css("color", "#333");
     document.getElementById('storytexts').innerHTML = "<p></p>";
     document.getElementById('storyinfo').innerHTML = "<p></p>";
-    document.getElementById('infopane').innerHTML = helpText;
+    removeGhostTab(indexName);
     if (indexName in itemMarkers) {
       map.remove(itemMarkers[indexName]);
       delete itemMarkers[indexName];
