@@ -37,6 +37,7 @@ function tileURL(template) {
 var map, po, svg;
 var markers = [];
 var currentTileLayer;
+var historicalTileLayer;
 var showStoryTexts = 1;
 var showPlots = 1;
 
@@ -75,6 +76,10 @@ function initialize() {
 
   currentTileLayer = po.image().url(localOSMUrl);
   map.add(currentTileLayer);
+  // Historical map sheets, drawn over OpenStreetMap; hidden until chosen.
+  historicalTileLayer = po.image().url(function() { return null; });
+  map.add(historicalTileLayer);
+  historicalTileLayer.visible(false);
 
   bindGhostTabEvents();
   renderGhostPane();   // no categories checked yet, so this shows the help text
@@ -749,25 +754,38 @@ function wmsUrl(baseUrl, layers) {
   };
 }
 
+// Self-hosted XYZ tiles for a historical set (see basemaps.js); null outside
+// the zoom range and bounds, so no requests are made there.
+function xyzUrl(b) {
+  return function(c) {
+    if (c.zoom < b.minzoom || c.zoom > b.maxzoom) return null;
+    var n = Math.pow(2, c.zoom);
+    var lon = c.column / n * 360 - 180, lon2 = (c.column + 1) / n * 360 - 180;
+    var lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * c.row / n))) * 180 / Math.PI;
+    var lat2 = Math.atan(Math.sinh(Math.PI * (1 - 2 * (c.row + 1) / n))) * 180 / Math.PI;
+    if (lon2 < b.bounds[0] || lon > b.bounds[2] || lat < b.bounds[1] || lat2 > b.bounds[3]) return null;
+    return b.xyz.replace('{z}', c.zoom).replace('{x}', c.column).replace('{y}', c.row);
+  };
+}
+
+// Historical sheets: self-hosted tiles first; if they cannot be reached and a
+// Datafordeleren key is present in wms-tokens.js, the WMS instead.
+// OpenStreetMap stays underneath.
 function switchBasemap(value) {
-  // WMS_TOKENS comes from wms-tokens.js (gitignored, see wms-tokens.example.js) —
-  // fall back to empty tokens so a clone without that file doesn't throw, it just
-  // won't load High/Low Boards imagery.
-  var wmsTokens = (typeof WMS_TOKENS !== 'undefined') ? WMS_TOKENS : {highBoards: '', lowBoards: ''};
-  var urlFunc;
-  if (value === 'osm') {
-    urlFunc = localOSMUrl;
-  } else if (value === 'high') {
-    urlFunc = wmsUrl(
-      'https://api.dataforsyningen.dk/topo20_hoeje_maalebordsblade_DAF?token=' + wmsTokens.highBoards,
-      'dtk_hoeje_maalebordsblade'
-    );
-  } else {
-    urlFunc = wmsUrl(
-      'https://api.dataforsyningen.dk/service?servicename=topo20_lave_maalebordsblade_DAF&token=' + wmsTokens.lowBoards,
-      'dtk_lave_maalebordsblade'
-    );
+  var credit = document.getElementById('historical-attribution');
+  if (value === 'osm' || typeof HISTORICAL_BASEMAPS === 'undefined') {
+    historicalTileLayer.visible(false);
+    if (credit) credit.textContent = '';
+    return;
   }
-  currentTileLayer.url(urlFunc);
-  map.dispatch({type: 'move'});
-} 
+  var b = HISTORICAL_BASEMAPS[value];
+  if (credit) credit.textContent = ' | ' + b.attribution;
+  HISTORICAL_BASEMAPS.choose(b, false, function(useWms) {
+    // ignore a late answer if the user has since picked another basemap
+    if (document.getElementById('basemap-select').value !== value) return;
+    historicalTileLayer.url(useWms ? wmsUrl(b.wmsBase, b.wmsLayer) : xyzUrl(b));
+    historicalTileLayer.visible(true);
+    map.dispatch({type: 'move'});
+  });
+}
+

@@ -354,6 +354,7 @@
 
   <script src="maplibre-gl-3.6.2/dist/maplibre-gl.js"></script>
   <script src="wms-tokens.js"></script>
+  <script src="basemaps.js"></script>
   <script>
     // Production's indexColors (bootstrap/js/witchhunter.js) has real quality issues —
     // ETK_revenantsplaces is #020202 (invisible on both a dark panel and most terrain),
@@ -464,28 +465,17 @@
       bearing: 0
     };
 
-    // Same two historical map-sheet WMS layers used by the production tool's
-    // switchBasemap()/High-Low Boards, expressed as MapLibre WMS raster sources via
-    // the {bbox-epsg-3857} template token (the native way MapLibre supports WMS).
-    function wmsTiles(baseUrl, layerName) {
-      return baseUrl +
-        "&SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1" +
-        "&LAYERS=" + layerName +
-        "&FORMAT=image/png&TRANSPARENT=true&SRS=EPSG:3857" +
-        "&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}";
+    // Historical map sheets (High Boards / Low Boards): self-hosted XYZ tiles
+    // first, Datafordeleren WMS as a fallback. See basemaps.js. The sheets are
+    // drawn over OpenStreetMap, so areas without sheets still show a map.
+    var HB = (typeof HISTORICAL_BASEMAPS !== "undefined") ? HISTORICAL_BASEMAPS : null;
+    function historicalSource(b) {
+      return { type: "raster", tiles: [b.xyz], tileSize: 256, minzoom: b.minzoom, maxzoom: b.maxzoom,
+               bounds: b.bounds, attribution: b.attribution };
     }
-    // WMS_TOKENS comes from wms-tokens.js (gitignored, see wms-tokens.example.js) —
-    // fall back to empty tokens so a clone without that file doesn't throw, it just
-    // won't load High/Low Boards imagery.
-    var wmsTokens = (typeof WMS_TOKENS !== "undefined") ? WMS_TOKENS : { highBoards: "", lowBoards: "" };
-    var HIGH_BOARDS_URL = wmsTiles(
-      "https://api.dataforsyningen.dk/topo20_hoeje_maalebordsblade_DAF?token=" + wmsTokens.highBoards,
-      "dtk_hoeje_maalebordsblade"
-    );
-    var LOW_BOARDS_URL = wmsTiles(
-      "https://api.dataforsyningen.dk/service?servicename=topo20_lave_maalebordsblade_DAF&token=" + wmsTokens.lowBoards,
-      "dtk_lave_maalebordsblade"
-    );
+    function wmsSource(b) {
+      return { type: "raster", tiles: [HB.wmsTemplate(b)], tileSize: 256, attribution: b.attribution };
+    }
 
     var map = new maplibregl.Map({
       container: "map",
@@ -498,8 +488,8 @@
             tileSize: 256,
             attribution: "&copy; OpenStreetMap contributors"
           },
-          "highboards": { type: "raster", tiles: [HIGH_BOARDS_URL], tileSize: 256 },
-          "lowboards": { type: "raster", tiles: [LOW_BOARDS_URL], tileSize: 256 }
+          "highboards": HB ? historicalSource(HB.high) : { type: "raster", tiles: [], tileSize: 256 },
+          "lowboards": HB ? historicalSource(HB.low) : { type: "raster", tiles: [], tileSize: 256 }
         },
         layers: [
           { id: "osm", type: "raster", source: "osm" },
@@ -515,10 +505,30 @@
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
 
+    // If the self-hosted tiles for a set cannot be reached and a Datafordeleren
+    // key is present, swap that source for the WMS (checked once, on first use).
+    var checkedFallback = {};
+    function useFallbackIfNeeded(layerId, b) {
+      if (!HB || checkedFallback[layerId]) return;
+      checkedFallback[layerId] = true;
+      HB.choose(b, true, function (useWms) {
+        if (!useWms) return;
+        var vis = map.getLayoutProperty(layerId, "visibility");
+        // keep the layer at the same place in the stack (below the towers)
+        var ids = map.getStyle().layers.map(function (l) { return l.id; });
+        var beforeId = ids[ids.indexOf(layerId) + 1];
+        map.removeLayer(layerId);
+        map.removeSource(layerId);
+        map.addSource(layerId, wmsSource(b));
+        map.addLayer({ id: layerId, type: "raster", source: layerId, layout: { visibility: vis || "none" } }, beforeId);
+      });
+    }
     function switchBasemap(value) {
-      map.setLayoutProperty("osm", "visibility", value === "osm" ? "visible" : "none");
+      // OpenStreetMap stays underneath the historical sheets.
       map.setLayoutProperty("highboards", "visibility", value === "high" ? "visible" : "none");
       map.setLayoutProperty("lowboards", "visibility", value === "low" ? "visible" : "none");
+      if (value === "high" && HB) useFallbackIfNeeded("highboards", HB.high);
+      if (value === "low" && HB) useFallbackIfNeeded("lowboards", HB.low);
     }
     document.getElementById("basemapSelect").addEventListener("change", function (e) {
       switchBasemap(e.target.value);

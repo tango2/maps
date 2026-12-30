@@ -13,19 +13,37 @@ Macroscope tab.
 - `ghostscope.html`, `elfyelp.html` (redirects to `ElfYelp/ElfYelp.html`) — related
   macroscope tools.
 
-## Setup: WMS API tokens
+## Historical basemaps (High Boards / Low Boards)
 
-The "High Boards" / "Low Boards" historical basemap layers (available in WitchHunter,
-GhostScope, and ElfYelp) load Danish historical map sheets via WMS from
-[dataforsyningen.dk](https://dataforsyningen.dk/), the Danish geo-data directorate
-(Styrelsen for Dataforsyning og Infrastruktur). This requires a free API token.
+Since 2026-12-30 the "High Boards" (Høje målebordsblade) and "Low Boards" (Lave
+målebordsblade) layers in WitchHunter, GhostScope and ElfYelp load **self-hosted XYZ
+tiles** first, and fall back to the Danish WMS only when those tiles cannot be reached
+and an API key is configured. The settings for both live in `basemaps.js`.
 
-1. Register for a token at [dataforsyningen.dk](https://dataforsyningen.dk/).
-2. Copy `wms-tokens.example.js` to `wms-tokens.js` (gitignored — never commit real
-   tokens) and fill in your token values.
-3. `wms-tokens.js` is loaded via `<script>` before each tool's main JS file. Without
-   it, everything else works normally — only the High/Low Boards basemap options
-   won't load imagery.
+- **Tiles:** WebP, Web Mercator (EPSG:3857), zoom 7–15, served from
+  `https://scando.ist.berkeley.edu/basemap_tiles/high_20261229/` and `.../low_20261229/`
+  (same-origin `/basemap_tiles/...` when the tools are served from that host). They are
+  not in this repo (about 3.5 GB); they were cut from local copies of the sheets with the
+  scripts in the Nexus workspace's `basemap_tiles/` folder.
+- **Coverage:** High Boards cover Jutland including Sønderjylland; Low Boards cover all of
+  Denmark except Bornholm. The sheets are drawn over OpenStreetMap, so areas without
+  sheets still show a map.
+- **Credit:** Høje / Lave målebordsblade, Klimadatastyrelsen, CC BY 4.0.
+- **Local testing:** add `?tiles=http://localhost:PORT` to a tool's URL to load tiles from
+  a local server instead (only localhost roots are accepted).
+
+### Fallback: Datafordeleren WMS (optional)
+
+The old dataforsyningen.dk services and tokens no longer work. The sheets are now
+published through Datafordeleren (`wms.datafordeler.dk`), which needs an API key; creating
+one requires a Danish MitID login. If you have a key:
+
+1. Copy `wms-tokens.example.js` to `wms-tokens.js` (gitignored — never commit real keys).
+2. Put the key in both fields. `wms-tokens.js` is loaded by `<script>` before
+   `basemaps.js`. Without it everything works; there is simply no fallback.
+
+The fallback is used only if the self-hosted tiles fail to load. Not yet verified with a
+real key: the Low Boards layer name and EPSG:3857 support on Datafordeleren.
 
 ## Not tracked in this repo
 
@@ -33,3 +51,4 @@ GhostScope, and ElfYelp) load Danish historical map sheets via WMS from
   needed only by `witchhunter_old.html`. Deploy it alongside this repo's contents if
   you need the legacy tool to work.
 - `wms-tokens.js` — see above.
+- The basemap tiles — see above.

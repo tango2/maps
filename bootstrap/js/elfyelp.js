@@ -85,32 +85,15 @@ function initialize() {
   var emphasizedFeatureIDs = [];
   var regionFeatures = {};
 
-  // WMS_TOKENS comes from wms-tokens.js (gitignored, see wms-tokens.example.js) —
-  // fall back to empty tokens so a clone without that file doesn't throw, it just
-  // won't load High/Low Boards imagery.
-  var wmsTokens = (typeof WMS_TOKENS !== 'undefined') ? WMS_TOKENS : {highBoards: '', lowBoards: ''};
-
   osmLayer = new ol.layer.Tile({
     title: 'Default OpenStreet Map',
     visible: true,
     source: new ol.source.OSM()
   });
-  highBoardsLayer = new ol.layer.Tile({
-    title: 'High Boards',
-    visible: false,
-    source: new ol.source.TileWMS({
-      url: 'https://api.dataforsyningen.dk/topo20_hoeje_maalebordsblade_DAF?token=' + wmsTokens.highBoards,
-      params: {'LAYERS': 'dtk_hoeje_maalebordsblade', 'FORMAT': 'image/png', 'VERSION': '1.1.1'}
-    })
-  });
-  lowBoardsLayer = new ol.layer.Tile({
-    title: 'Low Boards',
-    visible: false,
-    source: new ol.source.TileWMS({
-      url: 'https://api.dataforsyningen.dk/service?servicename=topo20_lave_maalebordsblade_DAF&token=' + wmsTokens.lowBoards,
-      params: {'LAYERS': 'dtk_lave_maalebordsblade', 'FORMAT': 'image/png', 'VERSION': '1.1.1'}
-    })
-  });
+  // Historical map sheets: self-hosted XYZ tiles first, Datafordeleren WMS as a
+  // fallback (see ../basemaps.js). Drawn over OpenStreetMap.
+  highBoardsLayer = historicalLayer(HISTORICAL_BASEMAPS.high);
+  lowBoardsLayer = historicalLayer(HISTORICAL_BASEMAPS.low);
 
   map = new ol.Map({
     target: document.getElementById('map'),
@@ -362,8 +345,38 @@ function initialize() {
   setTimeout(function() { map.updateSize(); }, 100);
 }
 
+function historicalLayer(b) {
+  return new ol.layer.Tile({
+    title: b.title,
+    visible: false,
+    extent: ol.proj.transformExtent(b.bounds, 'EPSG:4326', 'EPSG:3857'),
+    source: new ol.source.XYZ({
+      url: b.xyz,
+      maxZoom: b.maxzoom,
+      attributions: [new ol.Attribution({html: b.attribution})]
+    })
+  });
+}
+
+// If the self-hosted tiles cannot be reached and a Datafordeleren key is
+// present, swap in the WMS source (checked once per set, on first use).
+function useFallbackIfNeeded(layer, b) {
+  if (layer.get('fallbackChecked')) return;
+  layer.set('fallbackChecked', true);
+  HISTORICAL_BASEMAPS.choose(b, false, function (useWms) {
+    if (!useWms) return;
+    layer.setSource(new ol.source.TileWMS({
+      url: b.wmsBase,
+      params: {'LAYERS': b.wmsLayer, 'FORMAT': 'image/png', 'VERSION': '1.1.1'},
+      attributions: [new ol.Attribution({html: b.attribution})]
+    }));
+  });
+}
+
 function switchBasemap(value) {
-  osmLayer.setVisible(value === 'osm');
+  // OpenStreetMap stays underneath the historical sheets.
   highBoardsLayer.setVisible(value === 'high');
   lowBoardsLayer.setVisible(value === 'low');
+  if (value === 'high') useFallbackIfNeeded(highBoardsLayer, HISTORICAL_BASEMAPS.high);
+  if (value === 'low') useFallbackIfNeeded(lowBoardsLayer, HISTORICAL_BASEMAPS.low);
 }
