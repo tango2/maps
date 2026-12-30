@@ -442,6 +442,23 @@
       indexColors[id] = hslToHex(hue, 68, 50);
     });
 
+    // Added 2026-12-29: wild hunt (Odins jæger) layers built in Be_witched-Braun/wild_hunt_map
+    // (DS II C 1-93, DSnr II C 1-66, plus 6 stories outside that index section).
+    // Kept off the hue wheel above so the 36 existing category colors do not shift,
+    // and given fixed colors of their own.
+    var EXTRA_CATEGORIES = {
+      "ETK_wildhunt_mentioned": "Wild hunt / Odin's hunter (place mentioned)",
+      "ETK_wildhunt_collected": "Wild hunt / Odin's hunter (place collected)"
+    };
+    var EXTRA_COLORS = {
+      "ETK_wildhunt_mentioned": "#8b0a50",
+      "ETK_wildhunt_collected": "#1f2a6b"
+    };
+    Object.keys(EXTRA_CATEGORIES).forEach(function (id) {
+      indexCategories[id] = EXTRA_CATEGORIES[id];
+      indexColors[id] = EXTRA_COLORS[id];
+    });
+
     // Categories pre-checked on load, so the map isn't blank before the user picks anything.
     var DEFAULT_ACTIVE = ["ETK_witches"];
 
@@ -550,6 +567,8 @@
     // Build the checkbox list from indexCategories, sorted alphabetically by label.
     var categoryListEl = document.getElementById("categoryList");
     Object.keys(indexCategories).sort(function (a, b) {
+      var ea = a in EXTRA_CATEGORIES, eb = b in EXTRA_CATEGORIES;
+      if (ea !== eb) return ea ? -1 : 1;
       return indexCategories[a].localeCompare(indexCategories[b]);
     }).forEach(function (id) {
       var row = document.createElement("div");
