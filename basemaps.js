@@ -8,6 +8,15 @@
 // fall back to the Datafordeleren WMS only if the self-hosted tiles cannot be
 // reached AND an API key is present in wms-tokens.js.
 //
+// "Danmark ca. 1900" (added 2026-12-30): the High Boards with the Preussiske
+// målebordsblade drawn on top for Sønderjylland. The Prussian sheets exist only on
+// Datafordeleren, so that option is offered only when a key is present
+// (WMS_TOKENS.prussian, or else the highBoards key). Checked 2026-12-30 with Tim's
+// key: all three Datafordeleren services answer GetCapabilities/GetMap, offer
+// EPSG:3857, and the layer names below are the ones they list; the Prussian layer
+// is transparent outside its sheets (clean edge along the Kongeå), the Høje layer is
+// not (blank sheet paper south of the Kongeå), hence Prussian on top.
+//
 // Coverage of the self-hosted tiles (checked 2026-12-29/30):
 //   high: Jutland incl. Sønderjylland (771 sheets), no islands, zoom 7-15
 //   low:  all of Denmark except Bornholm (200 sheets), zoom 7-15
@@ -45,10 +54,8 @@ var HISTORICAL_BASEMAPS = (function () {
       bounds: BOUNDS,
       probe: root + "/" + dir + "/7/67/39.webp",   // a tile that exists in both sets
       attribution: title + ", Klimadatastyrelsen, CC BY 4.0",
-      // Fallback: Datafordeleren WMS. Addresses from the arealdata.miljoeportal.dk
-      // listing (2026-12-29); the High Boards layer name was seen in use by
-      // kortviseren.dk. Not verified with a key: the Low Boards layer name and
-      // EPSG:3857 support.
+      // Fallback: Datafordeleren WMS (addresses and layer names verified with a
+      // key 2026-12-30, see above).
       wmsKey: key,
       wmsBase: wmsBase + "?apikey=" + encodeURIComponent(key),
       wmsLayer: wmsLayer
@@ -61,6 +68,21 @@ var HISTORICAL_BASEMAPS = (function () {
   var low = set("low", "low_20261229", "Lave målebordsblade",
     "https://wms.datafordeler.dk/LaveMaalebordsblade/topo20_lave_maalebordsblade/1.0.0/wms",
     "dtk_lave_maalebordsblade", usableKey(tokens.lowBoards));
+
+  // Preussiske målebordsblade: WMS only, no self-hosted tiles. Bounds from the
+  // service's GetCapabilities (2026-12-30).
+  var prussianKey = usableKey(tokens.prussian) || usableKey(tokens.highBoards);
+  var prussian = {
+    id: "prussian",
+    title: "Preussiske målebordsblade",
+    bounds: [7.98706, 54.5019, 10.2028, 55.4961],
+    attribution: "Preussiske målebordsblade, Klimadatastyrelsen, CC BY 4.0",
+    wmsKey: prussianKey,
+    wmsBase: "https://wms.datafordeler.dk/PreussiskeMaalebordsblade/topo25_preussen_maalebordsblade/1.0.0/wms" +
+      "?apikey=" + encodeURIComponent(prussianKey),
+    wmsLayer: "dtk_preussen_maalebordsblade"
+  };
+  var CA1900_TITLE = "Danmark ca. 1900";
 
   // WMS GetMap URL template with MapLibre's {bbox-epsg-3857} token.
   function wmsTemplate(b) {
@@ -90,5 +112,6 @@ var HISTORICAL_BASEMAPS = (function () {
     img.src = b.probe;
   }
 
-  return { high: high, low: low, root: root, wmsTemplate: wmsTemplate, choose: choose };
+  return { high: high, low: low, prussian: prussian, ca1900Title: CA1900_TITLE,
+           ca1900Available: !!prussianKey, root: root, wmsTemplate: wmsTemplate, choose: choose };
 })();

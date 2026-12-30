@@ -62,7 +62,7 @@ function findKeywordsInBoxLocal(lat1, lon1, lat2, lon2, max, callback) {
 }
 
 var map;
-var osmLayer, highBoardsLayer, lowBoardsLayer;
+var osmLayer, highBoardsLayer, lowBoardsLayer, prussianLayer;   // prussianLayer: "Danmark ca. 1900"
 var showStoryTexts = 1;
 var pointsMarkers = [];
 
@@ -94,6 +94,25 @@ function initialize() {
   // fallback (see ../basemaps.js). Drawn over OpenStreetMap.
   highBoardsLayer = historicalLayer(HISTORICAL_BASEMAPS.high);
   lowBoardsLayer = historicalLayer(HISTORICAL_BASEMAPS.low);
+  // "Danmark ca. 1900": the High Boards with the Prussian sheets (WMS only) on top;
+  // offered only when a Datafordeleren key is present.
+  prussianLayer = null;
+  if (HISTORICAL_BASEMAPS.ca1900Available) {
+    var P = HISTORICAL_BASEMAPS.prussian;
+    prussianLayer = new ol.layer.Tile({
+      title: P.title,
+      visible: false,
+      extent: ol.proj.transformExtent(P.bounds, 'EPSG:4326', 'EPSG:3857'),
+      source: new ol.source.TileWMS({
+        url: P.wmsBase,
+        params: {'LAYERS': P.wmsLayer, 'FORMAT': 'image/png', 'TRANSPARENT': true, 'VERSION': '1.1.1'},
+        attributions: [new ol.Attribution({html: P.attribution})]
+      })
+    });
+    var opt = document.createElement('option');
+    opt.value = 'ca1900'; opt.textContent = HISTORICAL_BASEMAPS.ca1900Title;
+    document.getElementById('basemap-select').appendChild(opt);
+  }
 
   map = new ol.Map({
     target: document.getElementById('map'),
@@ -101,7 +120,7 @@ function initialize() {
       new ol.control.ScaleLine(),
       new ol.control.MousePosition({projection: 'EPSG:4326'})
     ]),
-    layers: [osmLayer, highBoardsLayer, lowBoardsLayer],
+    layers: [osmLayer, highBoardsLayer, lowBoardsLayer].concat(prussianLayer ? [prussianLayer] : []),
     view: new ol.View({
       center: ol.proj.transform([10.5, 56.25], 'EPSG:4326', 'EPSG:3857'),
       zoom: 7
@@ -367,7 +386,7 @@ function useFallbackIfNeeded(layer, b) {
     if (!useWms) return;
     layer.setSource(new ol.source.TileWMS({
       url: b.wmsBase,
-      params: {'LAYERS': b.wmsLayer, 'FORMAT': 'image/png', 'VERSION': '1.1.1'},
+      params: {'LAYERS': b.wmsLayer, 'FORMAT': 'image/png', 'TRANSPARENT': true, 'VERSION': '1.1.1'},
       attributions: [new ol.Attribution({html: b.attribution})]
     }));
   });
@@ -375,8 +394,10 @@ function useFallbackIfNeeded(layer, b) {
 
 function switchBasemap(value) {
   // OpenStreetMap stays underneath the historical sheets.
-  highBoardsLayer.setVisible(value === 'high');
+  var high = value === 'high' || (value === 'ca1900' && prussianLayer);
+  highBoardsLayer.setVisible(!!high);
   lowBoardsLayer.setVisible(value === 'low');
-  if (value === 'high') useFallbackIfNeeded(highBoardsLayer, HISTORICAL_BASEMAPS.high);
+  if (prussianLayer) prussianLayer.setVisible(value === 'ca1900');
+  if (high) useFallbackIfNeeded(highBoardsLayer, HISTORICAL_BASEMAPS.high);
   if (value === 'low') useFallbackIfNeeded(lowBoardsLayer, HISTORICAL_BASEMAPS.low);
 }

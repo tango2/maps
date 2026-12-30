@@ -38,6 +38,7 @@ var map, po, svg;
 var markers = [];
 var currentTileLayer;
 var historicalTileLayer;
+var prussianTileLayer;   // "Danmark ca. 1900": Prussian sheets over the High Boards
 var showStoryTexts = 1;
 var showPlots = 1;
 
@@ -80,6 +81,14 @@ function initialize() {
   historicalTileLayer = po.image().url(function() { return null; });
   map.add(historicalTileLayer);
   historicalTileLayer.visible(false);
+  prussianTileLayer = po.image().url(function() { return null; });
+  map.add(prussianTileLayer);
+  prussianTileLayer.visible(false);
+  if (typeof HISTORICAL_BASEMAPS !== 'undefined' && HISTORICAL_BASEMAPS.ca1900Available) {
+    var opt = document.createElement('option');
+    opt.value = 'ca1900'; opt.textContent = HISTORICAL_BASEMAPS.ca1900Title;
+    document.getElementById('basemap-select').appendChild(opt);
+  }
 
   bindGhostTabEvents();
   renderGhostPane();   // no categories checked yet, so this shows the help text
@@ -737,17 +746,24 @@ indexCategories['Informant_1414'] = "Kirsten Marie Pedersdatter";
 indexCategories['Informant_1605'] = "Peder Johansen";
 */
 
-function wmsUrl(baseUrl, layers) {
+// bounds (optional, [w, s, e, n] in degrees): no requests for tiles outside it.
+function wmsUrl(baseUrl, layers, bounds) {
   var S = 20037508.342789244;
   return function(c) {
     var n = Math.pow(2, c.zoom);
     var w = 2 * S / n;
     var minx = c.column * w - S;
     var maxy = S - c.row * w;
+    if (bounds) {
+      var lon = c.column / n * 360 - 180, lon2 = (c.column + 1) / n * 360 - 180;
+      var lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * c.row / n))) * 180 / Math.PI;
+      var lat2 = Math.atan(Math.sinh(Math.PI * (1 - 2 * (c.row + 1) / n))) * 180 / Math.PI;
+      if (lon2 < bounds[0] || lon > bounds[2] || lat < bounds[1] || lat2 > bounds[3]) return null;
+    }
     return baseUrl +
       '&SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1' +
-      '&LAYERS=' + layers +
-      '&FORMAT=image%2Fpng' +
+      '&LAYERS=' + layers + '&STYLES=' +
+      '&FORMAT=image%2Fpng&TRANSPARENT=true' +
       '&SRS=EPSG%3A3857' +
       '&WIDTH=256&HEIGHT=256' +
       '&BBOX=' + minx + ',' + (maxy - w) + ',' + (minx + w) + ',' + maxy;
@@ -773,13 +789,20 @@ function xyzUrl(b) {
 // OpenStreetMap stays underneath.
 function switchBasemap(value) {
   var credit = document.getElementById('historical-attribution');
-  if (value === 'osm' || typeof HISTORICAL_BASEMAPS === 'undefined') {
+  var HB = (typeof HISTORICAL_BASEMAPS !== 'undefined') ? HISTORICAL_BASEMAPS : null;
+  var ca1900 = value === 'ca1900' && HB && HB.ca1900Available;
+  prussianTileLayer.visible(false);
+  if (value === 'osm' || !HB) {
     historicalTileLayer.visible(false);
     if (credit) credit.textContent = '';
     return;
   }
-  var b = HISTORICAL_BASEMAPS[value];
-  if (credit) credit.textContent = ' | ' + b.attribution;
+  var b = ca1900 ? HB.high : HB[value];
+  if (credit) credit.textContent = ' | ' + b.attribution + (ca1900 ? '; ' + HB.prussian.attribution : '');
+  if (ca1900) {
+    prussianTileLayer.url(wmsUrl(HB.prussian.wmsBase, HB.prussian.wmsLayer, HB.prussian.bounds));
+    prussianTileLayer.visible(true);
+  }
   HISTORICAL_BASEMAPS.choose(b, false, function(useWms) {
     // ignore a late answer if the user has since picked another basemap
     if (document.getElementById('basemap-select').value !== value) return;

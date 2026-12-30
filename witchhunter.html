@@ -491,7 +491,14 @@
                bounds: b.bounds, attribution: b.attribution };
     }
     function wmsSource(b) {
-      return { type: "raster", tiles: [HB.wmsTemplate(b)], tileSize: 256, attribution: b.attribution };
+      return { type: "raster", tiles: [HB.wmsTemplate(b)], tileSize: 256, bounds: b.bounds, attribution: b.attribution };
+    }
+    // "Danmark ca. 1900": High Boards + the Prussian sheets on top (only with a key).
+    var CA1900 = !!(HB && HB.ca1900Available);
+    if (CA1900) {
+      var opt = document.createElement("option");
+      opt.value = "ca1900"; opt.textContent = HB.ca1900Title;
+      document.getElementById("basemapSelect").appendChild(opt);
     }
 
     var map = new maplibregl.Map({
@@ -506,12 +513,14 @@
             attribution: "&copy; OpenStreetMap contributors"
           },
           "highboards": HB ? historicalSource(HB.high) : { type: "raster", tiles: [], tileSize: 256 },
-          "lowboards": HB ? historicalSource(HB.low) : { type: "raster", tiles: [], tileSize: 256 }
+          "lowboards": HB ? historicalSource(HB.low) : { type: "raster", tiles: [], tileSize: 256 },
+          "prussian": CA1900 ? wmsSource(HB.prussian) : { type: "raster", tiles: [], tileSize: 256 }
         },
         layers: [
           { id: "osm", type: "raster", source: "osm" },
           { id: "highboards", type: "raster", source: "highboards", layout: { visibility: "none" } },
-          { id: "lowboards", type: "raster", source: "lowboards", layout: { visibility: "none" } }
+          { id: "lowboards", type: "raster", source: "lowboards", layout: { visibility: "none" } },
+          { id: "prussian", type: "raster", source: "prussian", layout: { visibility: "none" } }
         ]
       },
       center: INITIAL_VIEW.center,
@@ -542,9 +551,11 @@
     }
     function switchBasemap(value) {
       // OpenStreetMap stays underneath the historical sheets.
-      map.setLayoutProperty("highboards", "visibility", value === "high" ? "visible" : "none");
+      var high = value === "high" || value === "ca1900";
+      map.setLayoutProperty("highboards", "visibility", high ? "visible" : "none");
       map.setLayoutProperty("lowboards", "visibility", value === "low" ? "visible" : "none");
-      if (value === "high" && HB) useFallbackIfNeeded("highboards", HB.high);
+      map.setLayoutProperty("prussian", "visibility", value === "ca1900" ? "visible" : "none");
+      if (high && HB) useFallbackIfNeeded("highboards", HB.high);
       if (value === "low" && HB) useFallbackIfNeeded("lowboards", HB.low);
     }
     document.getElementById("basemapSelect").addEventListener("change", function (e) {
