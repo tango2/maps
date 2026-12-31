@@ -267,6 +267,20 @@
       overflow-y: auto;
     }
     .maplibregl-popup-content b { display: block; margin-bottom: 4px; }
+    /* Story-count labels on the towers ("Counts" toggle, off by default). HTML
+       markers, so they keep the same screen size at every zoom; the page's map style
+       has no glyphs for text layers. */
+    .count-label {
+      font: bold 12px/1 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+      color: #fff;
+      padding: 2px 5px;
+      border-radius: 9px;
+      border: 1.5px solid #fff;
+      box-shadow: 0 1px 2px rgba(0,0,0,.45);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .count-label.big { font-size: 14px; padding: 3px 6px; }
   </style>
 </head>
 <body>
@@ -292,6 +306,7 @@
       <div class="layer-toggle-row">
         <label class="layer-toggle"><input id="toggleTowers" type="checkbox" checked> Towers</label>
         <label class="layer-toggle"><input id="toggleHeat" type="checkbox" checked> Heat glow</label>
+        <label class="layer-toggle"><input id="toggleCounts" type="checkbox"> Counts</label>
       </div>
     </fieldset>
 
@@ -574,6 +589,9 @@
     // whether the towers and/or the heat glow are visible for whichever ARE checked.
     var showTowers = true;
     var showHeat = true;
+    var showCounts = false;
+    // categoryId -> list of maplibregl.Marker count labels currently on the map
+    var countMarkers = {};
 
     // Build the checkbox list from indexCategories, sorted alphabetically by label.
     var categoryListEl = document.getElementById("categoryList");
@@ -771,6 +789,8 @@
         }
       });
 
+      addCountLabels(categoryId);
+
       map.on("click", id, function (e) {
         showPlacePopup(categoryId, e.lngLat, e.features[0].properties);
       });
@@ -778,7 +798,35 @@
       map.on("mouseleave", id, function () { map.getCanvas().style.cursor = ""; });
     }
 
+    // Number labels at each place: the story count of its tower. Bigger places are
+    // drawn on top of smaller ones. Built only while "Counts" is on (some categories
+    // have 800 places, so DOM markers are not kept around hidden).
+    function addCountLabels(categoryId) {
+      var data = loadedCategoryData[categoryId];
+      var color = indexColors[categoryId];
+      var feats = data.features.slice().sort(function (a, b) {
+        return (parseInt(a.properties.count, 10) || 1) - (parseInt(b.properties.count, 10) || 1);
+      });
+      countMarkers[categoryId] = [];
+      if (!showCounts) return;
+      feats.forEach(function (f) {
+        var count = parseInt(f.properties.count, 10) || 1;
+        var el = document.createElement("div");
+        el.className = "count-label" + (count >= 4 ? " big" : "");
+        el.style.background = color;
+        el.textContent = count;
+        var m = new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -4] })
+          .setLngLat(f.geometry.coordinates).addTo(map);
+        countMarkers[categoryId].push(m);
+      });
+    }
+    function removeCountLabels(categoryId) {
+      (countMarkers[categoryId] || []).forEach(function (m) { m.remove(); });
+      delete countMarkers[categoryId];
+    }
+
     function removeCategoryLayer(categoryId) {
+      removeCountLabels(categoryId);
       var id = layerId(categoryId);
       var heatId = heatLayerId(categoryId);
       if (map.getLayer(id)) map.removeLayer(id);
@@ -834,6 +882,14 @@
       activeCategoryIds().forEach(function (id) {
         var lid = layerId(id);
         if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", showTowers ? "visible" : "none");
+      });
+    });
+
+    document.getElementById("toggleCounts").addEventListener("change", function (e) {
+      showCounts = e.target.checked;
+      activeCategoryIds().forEach(function (id) {
+        removeCountLabels(id);
+        if (showCounts && loadedCategoryData[id]) addCountLabels(id);
       });
     });
 
