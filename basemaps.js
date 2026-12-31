@@ -17,9 +17,14 @@
 // is transparent outside its sheets (clean edge along the Kongeå), the Høje layer is
 // not (blank sheet paper south of the Kongeå), hence Prussian on top.
 //
-// Coverage of the self-hosted tiles (checked 2026-12-29/30):
-//   high: Jutland incl. Sønderjylland (771 sheets), no islands, zoom 7-15
-//   low:  all of Denmark except Bornholm (200 sheets), zoom 7-15
+// Coverage of the self-hosted tiles (checked in the browser 2026-12-30), zoom 7-15:
+//   high_20261230: all of Denmark. Jutland from the local D20H sheets, Sønderjylland
+//     from the D20L sheets (joined at the Kongeå), and the 17 sheets along the
+//     border, Fyn, Sjælland, Lolland-Falster, Møn, Samsø, Bornholm and Christiansø
+//     from Datafordeleren WMS blocks harvested 2026-12-30. 163,017 tiles.
+//   low_20261230: all of Denmark; Bornholm from WMS blocks harvested 2026-12-30.
+//     232,838 tiles.
+// (The first cut, high_20261229 / low_20261229, lacked the islands and Bornholm.)
 //
 // Tile root: same-origin "/basemap_tiles" when served from scando.ist.berkeley.edu,
 // otherwise the absolute URL (e.g. the Docker image on localhost). For local
@@ -62,10 +67,10 @@ var HISTORICAL_BASEMAPS = (function () {
     };
   }
 
-  var high = set("high", "high_20261229", "Høje målebordsblade",
+  var high = set("high", "high_20261230", "Høje målebordsblade",
     "https://wms.datafordeler.dk/HoejeMaalebordsblade/topo20_hoeje_maalebordsblade/1.0.0/wms",
     "dtk_hoeje_maalebordsblade", usableKey(tokens.highBoards));
-  var low = set("low", "low_20261229", "Lave målebordsblade",
+  var low = set("low", "low_20261230", "Lave målebordsblade",
     "https://wms.datafordeler.dk/LaveMaalebordsblade/topo20_lave_maalebordsblade/1.0.0/wms",
     "dtk_lave_maalebordsblade", usableKey(tokens.lowBoards));
 
